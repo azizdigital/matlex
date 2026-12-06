@@ -1,0 +1,56 @@
+plugins { id 'com.android.application' }
+
+def versionNameFromEnv = System.getenv('MATLEX_VERSION') ?: '1.0.0'
+def versionCodeFromEnv = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+/* model wake word (sherpa-onnx KWS) diletak oleh GitHub Actions dalam voices-assets/voices/kws */
+def voicesDir = file('voices-assets')
+
+android {
+    namespace 'my.matlex.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'my.matlex.app'
+        minSdk 26
+        targetSdk 34
+        versionCode versionCodeFromEnv
+        versionName versionNameFromEnv
+        ndk { abiFilters 'arm64-v8a' }   // sherpa-onnx (wake word & suara offline) hanya untuk arm64
+    }
+    signingConfigs {
+        release {
+            def ks = System.getenv('MATLEX_KEYSTORE')
+            if (ks != null && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv('MATLEX_KEYSTORE_PASS')
+                keyAlias System.getenv('MATLEX_KEY_ALIAS')
+                keyPassword System.getenv('MATLEX_KEY_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('MATLEX_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets { main { assets.srcDirs = ["$buildDir/matlex-assets"] + (voicesDir.exists() ? [voicesDir] : []) } }
+    /* model suara dibaca terus dari APK: jangan mampatkan */
+    androidResources { noCompress 'onnx' }
+}
+
+/* Salin app web (../../app) ke dalam APK sebagai assets/www */
+tasks.register('copyWebApp', Copy) {
+    from("${rootDir}/../app")
+    into("$buildDir/matlex-assets/www")
+}
+preBuild.dependsOn copyWebApp
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

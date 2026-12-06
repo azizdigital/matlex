@@ -1,0 +1,10 @@
+# MatLex: sebutan "MatLex" dalam token BPE gigaspeech (semua → @MATLEX). Ajar sebutan dalam app pilih yang sepadan.
+▁MA T LE X @MATLEX
+▁MA T ▁LE X @MATLEX
+▁MA T T ▁LE X @MATLEX
+▁MA T ▁LE K S @MATLEX
+▁MA T ▁LE CK S @MATLEX
+▁ME T ▁LE X @MATLEX
+▁MU T ▁LE X @MATLEX
+▁MA D ▁LE X @MATLEX
+▁MA T LA X @MATLEX

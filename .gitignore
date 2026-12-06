@@ -1,0 +1,18 @@
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+app/vendor/mediapipe/
+hub/dist/
+hub/out/
+*.jks
+*.keystore
+.env
+.DS_Store
+android/app/src/main/cpp/whisper.cpp/
+android/app/.cxx/
+
+# suara offline (diambil oleh CI)
+android/app/voices-assets/
+android/app/src/main/jniLibs/

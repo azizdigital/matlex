@@ -1,0 +1,102 @@
+{
+  "name": "matlex-hub",
+  "version": "1.1.0",
+  "description": "MatLex Hub PC: sambungan selamat dengan phone MatLex, kawalan PC, stream deck, Claude Code, Whisper offline",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "author": "azizdigital",
+  "scripts": {
+    "start": "electron .",
+    "setup-claude": "node bin/setup-claude.js",
+    "mcp": "node mcp/matlex-mcp.js",
+    "check": "node bin/check.js",
+    "test": "node test/server.test.js && node test/whisper.test.js",
+    "dist": "electron-builder --win nsis portable --x64",
+    "dist:dir": "electron-builder --dir"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "nodemailer": "^7.0.13",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
+    "systeminformation": "^5.33.31",
+    "ws": "^8.23.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "my.matlex.hub",
+    "productName": "MatLex Hub",
+    "copyright": "Aziz Mohamad",
+    "asar": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload-*.js",
+      "src/**/*",
+      "ui/**/*",
+      "assets/**/*",
+      "mcp/**/*",
+      "bin/**/*",
+      "package.json",
+      "!test/**",
+      "!dist/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../app",
+        "to": "matlex-app",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "MatLex Hub",
+      "artifactName": "MatLex-Hub-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "MatLex-Hub-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "assets/icon-512.png"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/azizdigital/matlex"
+  }
+}

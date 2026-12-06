@@ -1,0 +1,10 @@
+# Calon sebutan untuk "Ajar sebutan" (setiap baris = satu label sendiri)
+▁MA T LE X @MATLEX
+▁MA T ▁LE X @MATLEX_2
+▁MA T T ▁LE X @MATTLEX
+▁MA T ▁LE K S @MATLEKS
+▁MA T ▁LE CK S @MATLECKS
+▁ME T ▁LE X @METLEX
+▁MU T ▁LE X @MUTLEX
+▁MA D ▁LE X @MADLEX
+▁MA T LA X @MATLAX
