@@ -72,7 +72,7 @@
       token++;
       if (L.native) { try { L.native.stopListening(); } catch (e) {} }
       if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
-      /* pemanggil yang menunggu janji (contoh Terjemah) mesti dilepaskan, jika tidak jedanya kekal dan MatLex pekak */
+      /* pemanggil yang menunggu janji (contoh ujian suara) mesti dilepaskan, jika tidak jedanya kekal dan MatLex pekak */
       const c = cur; cur = null;
       if (c && c.onCancel) { try { c.onCancel(); } catch (e) {} }
     }

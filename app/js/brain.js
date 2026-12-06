@@ -101,9 +101,14 @@
     const t = text.toLowerCase().trim();
     let m;
     /* tukar AI: "guna Claude" / "tukar ke ChatGPT" */
-    if ((m = text.trim().match(SWITCH))) {
-      L.S.aiEngine = engineOf(m[1]); L.save(); L.emit('aiEngine', L.S.aiEngine);
-      return { text: L.S.aiEngine === 'claude' ? 'Okay, saya guna Claude sekarang. Sebut "guna ChatGPT" untuk tukar balik.' : 'Okay, saya guna ChatGPT sekarang.', emotion: 'happy' };
+    if ((m = stripName(text).match(SWITCH))) {
+      L.S.aiEngine = engineOf(m[1] || m[2]); L.save(); L.emit('aiEngine', L.S.aiEngine); onceNext = null;
+      return { text: L.S.aiEngine === 'claude' ? 'Okay, saya guna Claude sekarang. Sebut "tukar ke ChatGPT" untuk tukar balik.' : 'Okay, saya guna ChatGPT sekarang.', emotion: 'happy' };
+    }
+    /* "guna Claude" tanpa soalan: soalan seterusnya sahaja */
+    if ((m = stripName(text).match(ONCE_ALONE))) {
+      onceNext = engineOf(m[1]);
+      return { text: onceNext === 'claude' ? 'Okay, soalan seterusnya saya tanya Claude. Apa soalannya?' : 'Okay, soalan seterusnya saya tanya ChatGPT. Apa soalannya?', emotion: 'happy' };
     }
     if (ACTIVATE.test(t.replace(new RegExp('^' + L.normalize(L.S.botName || 'matlex') + '\\b[, ]*'), 'matlex '))) return { text: activationLine(), emotion: 'excited', activate: true };
     if (/\b(reboot|restart|reset)\s+(your\s+|ur\s+|semula\s+)?(memory|memori|system|sistem|otak|brain)\b|\breboot\s+(diri|awak|kau)\b/.test(t)) {
@@ -215,12 +220,21 @@
 
   /* ---------------- pilih AI ---------------- */
   /* "guna Claude ..." / "tanya Claude ..." = soalan ini sahaja; "tukar ke Claude" = seterusnya (sehingga "tukar ke ChatGPT") */
-  const SWITCH = /^(?:tolong\s+)?(?:tukar|switch|guna|pakai|use)\s+(?:ke\s+|to\s+)?(claude|chat\s?gpt|gpt)(?:\s+(?:je|ja|sahaja|saja|terus|mulai\s+sekarang|from\s+now(?:\s+on)?|only))?[.!]?$/i;
-  const ONCE = /\b(?:guna|pakai|tanya|use|ask)\s+(claude|chat\s?gpt|gpt)\b/i;
-  const engineOf = (w) => /claude/i.test(w) ? 'claude' : 'chatgpt';
+  const AI_W = '(claude|chat\\s?gpt|gpt)';
+  /* kekal: "tukar ke Claude", "switch to ChatGPT", "guna Claude mulai sekarang" */
+  const SWITCH = new RegExp(`^(?:tolong\\s+)?(?:(?:tukar|switch|beralih)\\s+(?:ke\\s+|to\\s+)?${AI_W}|(?:guna|pakai|use)\\s+${AI_W}\\s+(?:terus|mulai\\s+sekarang|selepas\\s+ini|lepas\\s+ni|from\\s+now(?:\\s+on)?))[.!]?$`, 'i');
+  /* satu soalan: "guna Claude, ...", "tanya ChatGPT ..." */
+  const ONCE = new RegExp(`^(?:tolong\\s+)?(?:guna|pakai|tanya|use|ask)\\s+${AI_W}\\b[,:.]?\\s*`, 'i');
+  const ONCE_ALONE = new RegExp(`^(?:tolong\\s+)?(?:guna|pakai|use)\\s+${AI_W}[.!]?$`, 'i');
+  let onceNext = null;   // "guna Claude" tanpa soalan: untuk soalan seterusnya
+  const engineOf = (w) => /claude/i.test(w || '') ? 'claude' : 'chatgpt';
+  const stripName = (s) => String(s || '').trim().replace(new RegExp('^(?:hey\\s+|hei\\s+|ok\\s+)?' + L.normalize(L.S.botName || 'matlex') + '\\b[,.!]?\\s*', 'i'), '');
+  /* {engine, text}: text tanpa "guna Claude" di depan */
   function pickEngine(text) {
-    const m = String(text).match(ONCE);
-    return m ? engineOf(m[1]) : (L.S.aiEngine === 'claude' ? 'claude' : 'chatgpt');
+    const s = stripName(text), m = s.match(ONCE);
+    if (m) { onceNext = null; return { engine: engineOf(m[1] || m[2]), text: s.slice(m[0].length).trim() || s }; }
+    if (onceNext) { const e = onceNext; onceNext = null; return { engine: e, text }; }
+    return { engine: L.S.aiEngine === 'claude' ? 'claude' : 'chatgpt', text };
   }
   async function chain(messages, system, imageB64, engine) {
     return { raw: await hubAi(engine, messages, system, imageB64), via: engine };
@@ -231,11 +245,6 @@
     history: () => history.slice(),
     clear() { history = []; saveHistory(); },
     systemPrompt, context, local, friendly, latinish,
-    async claude(question) {
-      const sys = systemPrompt('tool') + '\nAnswer the question thoroughly but concisely in the owner\'s language. Plain text.';
-      const t = await hubAi('claude', [{ role: 'user', content: question }], sys, null);
-      return parseReply(t).text;
-    },
     async search(q) {
       if (L.link.connected) { const r = await L.link.request('search', { q }, 30000); L.usage('search'); return r.results || []; }
       const res = await L.http('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), { native: !!L.native, timeout: 20000 });
@@ -250,11 +259,11 @@
       if (quick && quick.text) quick.text = L.t(quick.text);
       if (quick) { remember('user', text); if (quick.text) remember('assistant', `[${quick.emotion}] ${quick.text}`); return quick; }
       /* bank jawapan offline: sentiasa dicuba dulu (pilihan pemilik), AI hanya jika tiada padanan */
-      const qa = !opts.image && !opts.skipLocal && L.qa ? L.qa.match(text, { online: L.online() }) : null;   // ada internet: padanan ketat, soalan lain terus ke AI
+      const qa = !opts.image && !opts.skipLocal && L.qa ? L.qa.match(text, { online: L.link.connected }) : null;   // PC bersambung: padanan ketat, soalan lain terus ke AI; tanpa PC: padanan longgar
       if (qa) { remember('user', text); remember('assistant', `[${qa.emotion}] ${qa.text}`); L.usage && L.usage('offline'); return { text: qa.text, emotion: qa.emotion, offline: true }; }
       if (!L.link.connected) return { text: L.t(friendly({ code: 'nopc' })), emotion: 'sad' };
-      const engine = pickEngine(text);
-      remember('user', opts.image ? text + ' [gambar dari kamera]' : text);
+      const pick = opts.engine ? { engine: opts.engine, text } : pickEngine(text), engine = pick.engine;
+      remember('user', opts.image ? pick.text + ' [gambar dari kamera]' : pick.text);
       const sys = systemPrompt('classic');
       let msgs = history.map(m => ({ role: m.role, content: m.content }));
       let out;
@@ -266,13 +275,13 @@
         const results = [];
         let needImage = false;
         for (const a of reply.actions.slice(0, 4)) {
-          const r = await L.tools.run(a.tool, a.args || {}, { mode: 'classic' });
+          const r = await L.tools.run(a.tool, a.args || {}, { mode: 'classic', engine });
           if (r && r.needImage) needImage = true;
           results.push({ tool: a.tool, result: r });
         }
         if (needImage && !opts.image) {
           const img = await L.camera.snapshot({ hint: 'Tunjuk benda tu, kemudian tekan butang bulat' });
-          if (img) { history.pop(); return B.ask(text, { image: img, skipLocal: true }); }
+          if (img) { history.pop(); return B.ask(pick.text, { image: img, skipLocal: true, engine }); }
           history.pop(); return { text: L.t('Okay, tak jadi ambil gambar.'), emotion: 'neutral' };
         }
         const needsFollow = results.some(r => ['list_reminders', 'search_web', 'modify_app'].includes(r.tool) || (r.result && r.result.ok === false));

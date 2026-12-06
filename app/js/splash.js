@@ -187,7 +187,7 @@
       const cv = el('canvas'); root.appendChild(cv);
       root.appendChild(el('div', 'scan')); root.appendChild(el('div', 'vig'));
       ['c1', 'c2', 'c3', 'c4'].forEach(c => root.appendChild(el('div', 'corner ' + c)));
-      root.appendChild(el('div', 'top', `<div class="title">MATLEX&nbsp;OS</div><div class="acr">LOGICAL ENGINE FOR KNOWLEDGE, INTELLIGENCE &amp; REASONING</div><div class="ver">VERSION ${esc(o.version || '1.0')}${o.build ? ' · BUILD ' + esc(o.build) : ''}</div>`));
+      root.appendChild(el('div', 'top', `<div class="title">MATLEX&nbsp;OS</div><div class="acr">MODULAR ADAPTIVE THINKING, LEARNING &amp; EXECUTION</div><div class="ver">VERSION ${esc(o.version || '1.0')}${o.build ? ' · BUILD ' + esc(o.build) : ''}</div>`));
       const log = el('div', 'log'); root.appendChild(log);
       const bar = el('div', 'bar', '<i></i>'); root.appendChild(bar); const pct = el('div', 'pct', '0%'); root.appendChild(pct);
       const hello = el('div', 'hello', esc(o.hello || 'SYSTEM READY')); root.appendChild(hello);

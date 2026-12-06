@@ -7,6 +7,7 @@
   const obj = (props, required) => ({ type: 'OBJECT', properties: props, required: required || [] });
   const needHub = () => ({ ok: false, error: 'Hub PC tidak bersambung. Hidupkan MatLex Hub di PC dan sambung melalui hotspot/USB.' });
 
+  const engineFor = (ctx) => (ctx && ctx.engine) || (L.S.aiEngine === 'claude' ? 'claude' : 'chatgpt');
   const apps = () => (L.link && L.link.apps) || window.MATLEX_APPS || [];
   function findApp(name) {
     const q = L.normalize(name);
@@ -97,15 +98,16 @@
     { name: 'play_audio', description: 'Play a Quran recitation, doa, wirid or zikir audio from the owner\'s Wirid app, e.g. "Ayat Kursi", "Al-Mulk", "Doa Iftitah".',
       parameters: obj({ name: S('STRING', 'name of surah, ayat or doa') }, ['name']),
       run: a => { const url = findAudio(a.name); if (!url) return { ok: false, error: 'Audio tidak dijumpai' }; L.ui.playAudio(url, a.name); return { ok: true, playing: decodeURIComponent(url.split('/').pop()) }; } },
-    { name: 'modify_app', description: 'Ask Claude Code on the PC to change one of the owner\'s GitHub apps (describe the change). Changes are shown for approval before anything is pushed.',
+    { name: 'modify_app', description: 'Ask the AI coding agent on the PC (the engine answering now) to change one of the owner\'s GitHub apps (describe the change). Changes are shown for approval before anything is pushed.',
       parameters: obj({ app: S('STRING', 'app name'), task: S('STRING', 'what to change') }, ['app', 'task']),
-      run: async a => {
+      run: async (a, ctx) => {
         if (!L.link.connected) return needHub();
         const app = findApp(a.app); if (!app) return { ok: false, error: 'App tidak dijumpai' };
-        L.ui.toast(`Claude Code sedang ubah ${app.name}…`);
+        const engine = engineFor(ctx), who = engine === 'claude' ? 'Claude' : 'ChatGPT';
+        L.ui.toast(`${who} sedang ubah ${app.name}…`);
         try {
-          const r = await L.link.request('dev', { repo: app.repo, task: a.task }, 15 * 60000);
-          const ok = await L.ui.confirm(`Claude Code siap ubah ${app.name}:\n\n${(r.text || '').slice(0, 600)}\n\nPush ke GitHub sekarang?`, true);
+          const r = await L.link.request('dev', { repo: app.repo, task: a.task, engine }, 15 * 60000);
+          const ok = await L.ui.confirm(`${who} siap ubah ${app.name}:\n\n${(r.text || '').slice(0, 600)}\n\nPush ke GitHub sekarang?`, true);
           if (!ok) return { ok: true, pushed: false, summary: r.text };
           const p = await L.link.request('devPush', { repo: app.repo, devId: r.devId }, 120000);
           return { ok: true, pushed: true, summary: r.text, push: p.text };
@@ -123,9 +125,9 @@
     { name: 'meeting', description: 'Start or stop recording a meeting. Whisper on the PC Hub transcribes it (now if connected, otherwise when the PC connects).',
       parameters: obj({ action: S('STRING', 'start|stop'), title: S('STRING', 'meeting title') }, ['action']),
       run: async a => L.meeting ? (a.action === 'stop' ? L.meeting.stop() : L.meeting.start(a.title)) : { ok: false } },
-    { name: 'schedule_job', description: 'Schedule recurring work on the PC (Claude Code), e.g. "every weekday 08:00 summarise tech news". when like "daily 08:00" or "weekdays 08:00".',
+    { name: 'schedule_job', description: 'Schedule recurring work for the AI on the PC (the engine answering now), e.g. "every weekday 08:00 summarise tech news". when like "daily 08:00" or "weekdays 08:00".',
       parameters: obj({ when: S('STRING', 'daily HH:MM | weekdays HH:MM | weekly <day> HH:MM'), prompt: S('STRING', 'what to do') }, ['when', 'prompt']),
-      run: async a => { if (!L.link.connected) return needHub(); try { const r = await L.link.request('job', { op: 'add', when: a.when, prompt: a.prompt }); return { ok: true, id: r.id }; } catch (e) { return { ok: false, error: e.message }; } } }
+      run: async (a, ctx) => { if (!L.link.connected) return needHub(); try { const r = await L.link.request('job', { op: 'add', when: a.when, prompt: a.prompt, engine: engineFor(ctx) }); return { ok: true, id: r.id }; } catch (e) { return { ok: false, error: e.message }; } } }
   ];
 
   L.tools = {

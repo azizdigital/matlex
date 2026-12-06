@@ -1,4 +1,4 @@
-/* MatLex · antara muka: skrin, sari kata, dialog, deck, jam, app, terjemah, mesyuarat, ingatan. */
+/* MatLex · antara muka: skrin, sari kata, dialog, deck, jam, app, mesyuarat, ingatan. */
 (function () {
   'use strict';
   const L = window.L, $ = L.$;

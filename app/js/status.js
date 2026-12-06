@@ -59,7 +59,7 @@
       tasks.set(key, { text, pct: opts.pct, t0: o && opts.keep !== false ? o.t0 : Date.now(), until: opts.ms ? Date.now() + opts.ms : 0, noTime: !!opts.noTime });
       render();
     },
-    /* mesej sekejap (contoh "Gemini jawab dalam 1.8 s") */
+    /* mesej sekejap (contoh "ChatGPT jawab dalam 4.2 s") */
     flash(key, text, ms = 2500) { B.set(key, text, { ms, noTime: true, keep: false }); },
     clear(key) { if (tasks.delete(key)) render(); },
     active: () => tasks.size > 0

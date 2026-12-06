@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const L = window.L = window.L || {};
-  L.version = (window.MATLEX_BUILD && window.MATLEX_BUILD.version) || '1.1.0';
+  L.version = (window.MATLEX_BUILD && window.MATLEX_BUILD.version) || '1.0.0';
   L.build = (window.MATLEX_BUILD && window.MATLEX_BUILD.build) || 'dev';
 
   /* ---------- platform ---------- */
@@ -84,6 +84,21 @@
     return h ? `${h} ${L.S && L.S.uiLang === 'en' ? 'h' : 'j'} ${r} min` : `${r} min`;
   };
   L.b64FromBytes = (u8) => { let s = ''; const CH = 0x8000; for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); };
+  /* Penukar kadar mic ke 16 kHz dengan penapis low-pass (FIR windowed-sinc, potong 7 kHz). Untuk ujian suara dan rakaman mesyuarat.
+     Tanpa penapis, bunyi desir berlipat masuk ke suara dan transkrip jadi salah. */
+  L.Down16k = class Down16k {
+    constructor(rate) {
+      this.ratio = rate / 16000; this.acc = 0;
+      const N = this.N = Math.max(15, Math.round(this.ratio * 12) | 1), fc = 7000 / rate, m = (N - 1) / 2; this.h = new Float32Array(N); let s = 0;
+      for (let i = 0; i < N; i++) { const x = i - m, w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)) + 0.08 * Math.cos(4 * Math.PI * i / (N - 1)); const v = (x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x)) * w; this.h[i] = v; s += v; }
+      for (let i = 0; i < N; i++) this.h[i] /= s;
+      this.r = new Float32Array(N); this.p = 0;
+    }
+    push(x, out) {
+      const r = this.r, N = this.N; r[this.p] = x; this.p = (this.p + 1) % N; this.acc += 1;
+      if (this.acc >= this.ratio) { this.acc -= this.ratio; let y = 0, k = this.p; for (let i = 0; i < N; i++) { y += this.h[i] * r[k]; k = k + 1 === N ? 0 : k + 1; } y = Math.max(-1, Math.min(1, y)); out.push(y < 0 ? y * 0x8000 : y * 0x7FFF); }
+    }
+  };
   L.bytesFromB64 = (b64) => { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
   L.online = () => navigator.onLine !== false;
 
