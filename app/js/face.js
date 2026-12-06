@@ -1,4 +1,4 @@
-/* MatLex · muka: dilukis pada <canvas>, 3 gaya (minimal, hud, pixel) dan 18 ekspresi. */
+/* MatLex · muka: dilukis pada <canvas>, 4 gaya (matlex = mata logo, minimal, hud, pixel) dan 18 ekspresi. */
 (function () {
   'use strict';
   const L = window.L;
@@ -13,8 +13,9 @@
   addEventListener('resize', resize); resize();
 
   const LOOKS = {
+    matlex: { color: '#38C6FF', bg: '#030A1A', core: '#E8FBFF' },   // mata bilah menyala seperti logo MatLex
     minimal: { color: '#33E6FF', bg: '#05070A' },
-    hud: { color: '#8CFF1A', bg: '#020703' },   // hijau logo MatLex
+    hud: { color: '#8CFF1A', bg: '#020703' },
     pixel: { color: '#7CFFB2', bg: '#120E22' }
   };
   const BASE = { w: 1, h: 1, hL: 1, hR: 1, r: 0.32, lookX: 0, lookY: 0, lidTop: 0, lidBot: 0, tilt: 0, scale: 1, offY: 0 };
@@ -60,8 +61,8 @@
     },
     look() {
       let look = L.S.look;
-      if (L.S.lookByTime) { const h = new Date().getHours(); look = (h >= 8 && h < 19) ? 'hud' : 'minimal'; }
-      return LOOKS[look] ? look : 'minimal';
+      if (L.S.lookByTime) { const h = new Date().getHours(); look = (h >= 8 && h < 19) ? 'hud' : 'matlex'; }
+      return LOOKS[look] ? look : 'matlex';
     },
     color() { return L.S.eyeColor || LOOKS[F.look()].color; },
     bg() { return LOOKS[F.look()].bg; },
@@ -104,6 +105,38 @@
       c.beginPath(); c.moveTo(Lx, top - eh); c.lineTo(Rx, top - eh); c.lineTo(Rx, yAt(Rx)); c.lineTo(Lx, yAt(Lx)); c.closePath(); c.fill();
     }
     if (p.lidBot > 0.01) { const ry = eh * 0.6; c.beginPath(); c.ellipse(ex, bottom + ry - p.lidBot * eh, ew * 0.78, ry, 0, 0, Math.PI * 2); c.fill(); }
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  /* mata logo MatLex: bilah serong, hujung luar tinggi dan bulat, hujung dalam tajam menurun ke arah hidung.
+     Koordinat dinormalkan untuk mata kiri (+x = ke tengah muka); mata kanan dicerminkan. */
+  function logoEye(c, ex, ey, ew, eh, side, s) {
+    const d = -side;                              // arah ke tengah muka
+    const X = u => ex + d * u * ew * s, Y = v => ey + v * eh * s;
+    c.beginPath();
+    c.moveTo(X(-0.46), Y(-0.5));                  // atas, hujung luar
+    c.lineTo(X(0.5), Y(0.36));                    // tepi atas lurus menurun ke hujung dalam yang tajam
+    c.quadraticCurveTo(X(0.1), Y(0.5), X(-0.36), Y(0.2));   // tepi bawah melengkung balik
+    c.quadraticCurveTo(X(-0.56), Y(0.06), X(-0.52), Y(-0.3));
+    c.quadraticCurveTo(X(-0.5), Y(-0.46), X(-0.46), Y(-0.5));
+    c.closePath();
+  }
+  function eyeLogo(c, ex, ey, ew, eh, side, p, shape, t, col, core) {
+    if (shape) { eyeMinimal(c, ex, ey, ew * 0.8, eh, side, p, shape, t, col); return; }
+    c.globalCompositeOperation = 'source-over';
+    const g = c.createLinearGradient(ex - ew / 2, ey, ex + ew / 2, ey);
+    g.addColorStop(0, col); g.addColorStop(0.5, '#7FE3FF'); g.addColorStop(1, col);
+    c.fillStyle = g; logoEye(c, ex, ey, ew, eh, side, 1); c.fill();
+    /* teras putih panas (seperti cahaya dalam logo) */
+    c.fillStyle = core; c.globalAlpha = 0.85; logoEye(c, ex - side * ew * 0.04, ey - eh * 0.02, ew * 0.62, eh * 0.42, side, 1); c.fill(); c.globalAlpha = 1;
+    const top = ey - eh / 2, bottom = ey + eh / 2;
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000';
+    if (p.lidTop > 0.01 || Math.abs(p.tilt) > 0.01) {
+      const inner = -side, yAt = x => top + p.lidTop * eh + p.tilt * inner * ((x - ex) / (ew / 2)) * eh * 0.35;
+      const Lx = ex - ew, Rx = ex + ew;
+      c.beginPath(); c.moveTo(Lx, top - eh); c.lineTo(Rx, top - eh); c.lineTo(Rx, yAt(Rx)); c.lineTo(Lx, yAt(Lx)); c.closePath(); c.fill();
+    }
+    if (p.lidBot > 0.01) { const ry = eh * 0.7; c.beginPath(); c.ellipse(ex, bottom + ry - p.lidBot * eh * 1.1, ew * 0.7, ry, 0, 0, Math.PI * 2); c.fill(); }
     c.globalCompositeOperation = 'source-over';
   }
 
@@ -185,7 +218,10 @@
       const ex = cx + side * gap / 2;
       if (look === 'hud') eyeHud(octx, ex, cy, U * 0.27, side, name, { lookX: cur.lookX, lookY: cur.lookY, h: blink }, t, col);
       else if (look === 'pixel') eyePixel(octx, ex, cy, U * 0.028, name, col, side);
-      else {
+      else if (look === 'matlex') {
+        const hf = side < 0 ? cur.hL : cur.hR;
+        eyeLogo(octx, cx + side * U * 0.155, cy, U * 0.25 * cur.w, Math.max(U * 0.12 * cur.h * hf * blink, U * 0.012), side, cur, emo.shape, t, col, LOOKS.matlex.core);
+      } else {
         const hf = side < 0 ? cur.hL : cur.hR;
         eyeMinimal(octx, ex, cy, U * 0.2 * cur.w, Math.max(ehBase * hf * blink, U * 0.012), side, cur, emo.shape, t, col);
       }

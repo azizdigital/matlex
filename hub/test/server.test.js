@@ -11,13 +11,13 @@ const { Hub } = require(H + 'src/server'); const { Whisper } = require(H + 'src/
 const assert = require('assert');
 (async () => {
   config.load(); const cfg = config.get(); cfg.port = 18787 + Math.floor(Math.random() * 500); cfg.apiPort = cfg.port + 1000; config.saveNow();
-  config.setSecret('geminiKey', 'TESTKEY');
   const c = await cert.ensure('test');
   const pc = new EventEmitter(); pc.state = { media: null }; pc.run = async (cmd, arg) => { if (cmd === 'shutdown') throw new Error('Kebenaran "tutup PC" dimatikan di Hub'); return `done ${cmd} ${arg}`; };
   const claude = { ask: async ({ prompt }) => 'claude says: ' + prompt.slice(0, 20), dev: async () => ({ text: 'changed', devId: 'abc' }), push: async () => 'pushed', call: async () => ({ text: 'x' }) };
+  const codex = { ask: async ({ prompt, image }) => { if (/kuota/.test(prompt)) throw Object.assign(new Error('Had ChatGPT dah habis'), { code: 'quota' }); return 'chatgpt says: ' + prompt.slice(0, 20) + (image ? ' +img' : ''); }, dev: async () => ({ text: 'chatgpt changed', devId: 'def' }), exec: async () => ({ text: 'y' }) };
   const whisper = new Whisper(config.get, console.log);
   const jobs = new Jobs(config, async () => 'ok', () => {});
-  const hub = new Hub({ config, cert: c, pc, claude, whisper, email: { send: async m => 'sent to ' + m.to }, obs: { request: async () => ({ outputActive: true }) }, jobs, focus: new Focus(config.get), confirmOnPc: async () => true });
+  const hub = new Hub({ config, cert: c, pc, claude, codex, whisper, email: { send: async m => 'sent to ' + m.to }, obs: { request: async () => ({ outputActive: true }) }, jobs, focus: new Focus(config.get), confirmOnPc: async () => true });
   hub.on('log', e => process.stdout.write('  log: ' + e.text + '\n'));
   await hub.start();
 
@@ -36,14 +36,19 @@ const assert = require('assert');
   await assert.rejects(connect('bad', 'nope'), /401/); console.log('✓ token salah ditolak');
   const A = await connect('A');
   A.send({ t: 'hello', device: { id: 'A', name: 'P30', platform: 'android' } });
-  const w = await A.wait(m => m.t === 'welcome'); assert.strictEqual(w.shared.geminiKey, 'TESTKEY'); assert.ok(w.deck.pages.length >= 3); assert.ok(!w.deck.pages[0].buttons[0].action); assert.strictEqual(w.whisper, false); console.log('✓ welcome + kunci dikongsi + deck tanpa tindakan');
+  const w = await A.wait(m => m.t === 'welcome'); assert.ok(!('geminiKey' in w.shared) && !('groqKey' in w.shared)); assert.ok(w.deck.pages.length >= 3); assert.ok(!w.deck.pages[0].buttons[0].action); assert.strictEqual(w.whisper, false); console.log('✓ welcome tanpa kunci AI + deck tanpa tindakan');
   A.send({ t: 'pc', reqId: 'r1', cmd: 'volume_up' }); let r = await A.wait(m => m.reqId === 'r1'); assert.ok(r.ok && /volume_up/.test(r.text)); console.log('✓ pc', r.text);
   A.send({ t: 'pc', reqId: 'r2', cmd: 'shutdown' }); r = await A.wait(m => m.reqId === 'r2'); assert.ok(!r.ok && /dimatikan/.test(r.error)); console.log('✓ shutdown ditolak:', r.error);
   A.send({ t: 'deck', reqId: 'r3', id: 'next' }); r = await A.wait(m => m.reqId === 'r3'); assert.ok(r.ok); console.log('✓ deck', r.text);
   A.send({ t: 'deck', reqId: 'r3b', id: 'obs-rec' }); r = await A.wait(m => m.reqId === 'r3b'); assert.ok(r.ok); console.log('✓ deck obs', r.text);
-  A.send({ t: 'claude', reqId: 'r4', system: 's', prompt: 'Owner: hello there friend' }); r = await A.wait(m => m.reqId === 'r4'); assert.ok(/claude says/.test(r.text)); console.log('✓ claude');
+  A.send({ t: 'claude', reqId: 'r4', system: 's', prompt: 'Owner: hello there friend' }); r = await A.wait(m => m.reqId === 'r4'); assert.ok(/claude says/.test(r.text)); console.log('✓ claude (jenis lama)');
+  A.send({ t: 'ai', reqId: 'r4a', engine: 'chatgpt', system: 's', prompt: 'Owner: apa khabar' }); r = await A.wait(m => m.reqId === 'r4a'); assert.ok(r.ok && /chatgpt says/.test(r.text) && r.via === 'chatgpt'); console.log('✓ ai chatgpt');
+  A.send({ t: 'ai', reqId: 'r4b', engine: 'claude', system: 's', prompt: 'Owner: soalan susah' }); r = await A.wait(m => m.reqId === 'r4b'); assert.ok(/claude says/.test(r.text) && r.via === 'claude'); console.log('✓ ai claude');
+  A.send({ t: 'ai', reqId: 'r4c', system: 's', prompt: 'Owner: lalai', image: 'AAAA' }); r = await A.wait(m => m.reqId === 'r4c'); assert.ok(/chatgpt says.*\+img/.test(r.text)); console.log('✓ ai lalai = chatgpt, dengan gambar');
+  A.send({ t: 'ai', reqId: 'r4d', engine: 'chatgpt', system: 's', prompt: 'Owner: kuota' }); r = await A.wait(m => m.reqId === 'r4d'); assert.ok(!r.ok && r.code === 'quota'); console.log('✓ ralat ai ada kod:', r.code);
+  A.send({ t: 'dev', reqId: 'r4e', repo: 'a/b', task: 'x', engine: 'chatgpt' }); r = await A.wait(m => m.reqId === 'r4e'); assert.strictEqual(r.devId, 'def'); console.log('✓ dev ikut engine');
   A.send({ t: 'email', reqId: 'r5', to: 'a@b.com', subject: 's', body: 'b' }); r = await A.wait(m => m.reqId === 'r5'); assert.ok(r.ok); console.log('✓ email');
-  A.send({ t: 'job', reqId: 'r6', op: 'add', when: 'weekdays 08:00', prompt: 'berita teknologi' }); r = await A.wait(m => m.reqId === 'r6'); assert.ok(r.ok && r.id); console.log('✓ job', r.text);
+  A.send({ t: 'job', reqId: 'r6', op: 'add', when: 'weekdays 08:00', prompt: 'berita teknologi', engine: 'claude' }); r = await A.wait(m => m.reqId === 'r6'); assert.ok(r.ok && r.id); assert.strictEqual(hub.jobs.list().find(j => j.id === r.id).engine, 'claude'); console.log('✓ job', r.text);
   A.send({ t: 'unknownthing', reqId: 'r7' }); r = await A.wait(m => m.reqId === 'r7'); assert.ok(!r.ok); console.log('✓ unknown ->', r.error);
 
   // memory sync between two phones, including delete propagation

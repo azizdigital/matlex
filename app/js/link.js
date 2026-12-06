@@ -69,7 +69,7 @@
   function handle(msg) {
     if (msg.reqId && waiters[msg.reqId] && (msg.t === 'reply' || msg.t === 'wakeGrant')) {
       const w = waiters[msg.reqId]; delete waiters[msg.reqId];
-      msg.ok === false && msg.t === 'reply' ? w.reject(Object.assign(new Error(msg.error || 'error'), { friendly: msg.error })) : w.resolve(msg);
+      msg.ok === false && msg.t === 'reply' ? w.reject(Object.assign(new Error(msg.error || 'error'), { friendly: msg.error, code: msg.code || 'server' })) : w.resolve(msg);
       return;
     }
     switch (msg.t) {

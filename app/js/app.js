@@ -43,7 +43,7 @@
   function playSplash(kind) {
     const name = (L.S.userName || '').trim();
     const hello = kind === 'reboot' ? 'MEMORY ONLINE' : (name ? `ASSALAMUALAIKUM, ${name.toUpperCase()}` : 'ASSALAMUALAIKUM');
-    const p = window.MatLexSplash ? window.MatLexSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || '#8CFF1A', logo: 'icons/logo.png', ms: 5000 }) : Promise.resolve();
+    const p = window.MatLexSplash ? window.MatLexSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || (L.face ? L.face.color() : '#38C6FF'), logo: 'icons/logo.png', ms: 5000 }) : Promise.resolve();
     setTimeout(() => { const c = $('bootCover'); if (c) c.remove(); }, 300);
     return p;
   }

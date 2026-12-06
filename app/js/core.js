@@ -24,8 +24,8 @@
   L.DEFAULTS = {
     setupDone: false,
     userName: '', botName: 'MatLex', personality: 'campur',
-    look: 'minimal',                       // minimal | hud | pixel
-    lookByTime: false,                     // HUD siang, minimal malam
+    look: 'matlex',                        // matlex (mata logo) | minimal | hud | pixel
+    lookByTime: false,                     // HUD siang, mata MatLex malam
     eyeColor: '',                          // kosong = warna asal gaya
     lang: 'ms-MY',
     voiceEngine: 'google',                 // google = enjin TTS Android | matlex = suara offline (dimuat turun dalam app)

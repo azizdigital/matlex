@@ -2,7 +2,7 @@ name: Bina APK MatLex
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'wip/**']
     paths: ['android/**', 'app/**', 'scripts/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Suara offline (sherpa-onnx + model BM & British)
+      - name: sherpa-onnx (pustaka native untuk wake word; suara offline dimuat turun dalam app)
         run: |
           V=1.13.8
           curl -fsSL --retry 3 -o /tmp/so.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$V/sherpa-onnx-v$V-android.tar.bz2
@@ -37,23 +37,15 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp $(find /tmp/so -path '*arm64-v8a*' -name '*.so') android/app/src/main/jniLibs/arm64-v8a/
           ls -la android/app/src/main/jniLibs/arm64-v8a
-          # tiada cache: APK sentiasa guna model yang sama dengan ujian suara (cache lama boleh basi)
-          scripts/tts/fetch-voices.sh android/app/voices-assets/voices
-          du -sh android/app/voices-assets/voices/*
-      - name: Wake word offline (sherpa-onnx KWS ~5 MB)
+      - name: Wake word offline "MatLex" (sherpa-onnx KWS ~5 MB)
         run: scripts/kws/fetch-kws.sh android/app/voices-assets/voices/kws
-      - name: whisper.cpp (transkrip mesyuarat offline di phone)
-        run: |
-          git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp android/app/src/main/cpp/whisper.cpp
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
-          echo "NDK dan CMake sedia"
 
       - name: MediaPipe (muka & isyarat tangan) untuk offline
         run: ./scripts/vendor-mediapipe.sh
 
       - name: Maklumat binaan (versi pada splash)
         run: |
-          printf "/* Ditulis oleh GitHub Actions */\nwindow.MATLEX_BUILD = { version: '1.1.%s', build: '%s', date: '%s' };\n" "${{ github.run_number }}" "${GITHUB_SHA::7}" "$(date -u +%F)" > app/js/build.js
+          printf "/* Ditulis oleh GitHub Actions */\nwindow.MATLEX_BUILD = { version: '1.0.%s', build: '%s', date: '%s' };\n" "${{ github.run_number }}" "${GITHUB_SHA::7}" "$(date -u +%F)" > app/js/build.js
           cat app/js/build.js
 
       - uses: gradle/actions/setup-gradle@v4
@@ -76,33 +68,28 @@ jobs:
           MATLEX_KEYSTORE_PASS: ${{ secrets.MATLEX_SIGN_PASS }}
           MATLEX_KEY_ALIAS: lekir
           MATLEX_KEY_PASS: ${{ secrets.MATLEX_SIGN_PASS }}
-          MATLEX_VERSION: 1.1.${{ github.run_number }}
+          MATLEX_VERSION: 1.0.${{ github.run_number }}
         run: gradle -p android assembleRelease --stacktrace
 
-      - name: Namakan APK
+      - name: Namakan & semak APK
         shell: bash   # -eo pipefail
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk MatLex.apk
           echo "Pustaka native dalam APK:"; unzip -l MatLex.apk | grep -E 'lib/arm64-v8a/.*\.so' || true
-          unzip -l MatLex.apk | grep 'lib/arm64-v8a/libmatlexwhisper.so' || { echo "::error::libmatlexwhisper.so tiada dalam APK"; exit 1; }
-          LIBS=$(dirname "$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/libmatlexwhisper.so | head -1)")
-          SO=$LIBS/libmatlexwhisper.so
           unzip -l MatLex.apk | grep 'lib/arm64-v8a/libsherpa-onnx-jni.so' > /dev/null || { echo "::error::libsherpa-onnx-jni.so tiada dalam APK"; exit 1; }
-          for lib in libmatlexwhisper.so libsherpa-onnx-jni.so; do
-            readelf -d "$LIBS/$lib" > /dev/null || { echo "::error::readelf gagal untuk $lib"; exit 1; }
-            for need in $(readelf -d "$LIBS/$lib" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
-              case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l MatLex.apk | grep "lib/arm64-v8a/$need" || { echo "::error::$lib perlukan $need tetapi tiada dalam APK"; exit 1; } ;; esac
-            done
+          LIBS=$(dirname "$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/libsherpa-onnx-jni.so | head -1)")
+          for need in $(readelf -d "$LIBS/libsherpa-onnx-jni.so" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+            case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l MatLex.apk | grep "lib/arm64-v8a/$need" || { echo "::error::libsherpa-onnx-jni.so perlukan $need tetapi tiada dalam APK"; exit 1; } ;; esac
           done
-          for f in voices/ms/model.onnx voices/en_male/model.onnx voices/en_female/model.onnx voices/espeak-ng-data/phontab voices/kws/encoder.onnx voices/kws/decoder.onnx voices/kws/joiner.onnx voices/kws/tokens.txt voices/kws/keywords.txt voices/kws/probe.txt; do
+          for f in voices/kws/encoder.onnx voices/kws/decoder.onnx voices/kws/joiner.onnx voices/kws/tokens.txt voices/kws/keywords.txt voices/kws/probe.txt; do
             unzip -lv MatLex.apk "assets/$f" | grep "assets/$f" || { echo "::error::$f tiada dalam APK"; exit 1; }
           done
-          unzip -lv MatLex.apk 'assets/voices/*/model.onnx' | grep -E 'Stored|Defl' || true
+          grep -c . android/app/voices-assets/voices/kws/keywords.txt
+          unzip -l MatLex.apk 'assets/www/index.html' | grep www/index.html
+          if unzip -l MatLex.apk | grep -E 'assets/voices/(ms|en_male|en_female)/|whisper|mlkit'; then echo "::error::model suara/whisper/ML Kit tidak patut ada dalam APK"; exit 1; fi
+          if [ -z "$MATLEX_KEYSTORE" ]; then echo "::warning::APK ini guna kunci debug (rahsia MATLEX_SIGN_PASS tiada)"; fi
           ls -la MatLex.apk
-          readelf -d "$SO" | grep 'libomp.so' && echo "OpenMP: ya (libomp.so dibungkus)" || { echo "::error::OpenMP tiada (transkrip akan sangat perlahan)"; exit 1; }
-          readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/libmatlexwhisper.so 2>/dev/null | grep NEEDED || true
-          SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/libmatlexwhisper.so 2>/dev/null | head -1)
-          if [ -n "$SO" ]; then N=$(nm -D --defined-only "$SO" | grep -c 'Java_my_matlex_app_WhisperNative_' || true); echo "Fungsi JNI dieksport: $N"; [ "$N" -ge 5 ] || { echo "::error::fungsi JNI whisper tidak dieksport"; exit 1; }; fi
+          echo "Saiz APK: $(du -h MatLex.apk | cut -f1)"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -114,11 +101,11 @@ jobs:
         if: github.ref == 'refs/heads/main' && env.MATLEX_KEYSTORE != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
+          tag_name: v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: MatLex 1.1.${{ github.run_number }}
+          name: MatLex 1.0.${{ github.run_number }}
           body: |
-            APK MatLex untuk Android 8 ke atas. Muat turun `MatLex.apk` di phone dan pasang.
-            Hub PC: lihat folder `hub/` dalam repo (npm install, npm start).
+            APK MatLex untuk Android 8 ke atas (arm64). Muat turun `MatLex.apk` di phone dan pasang.
+            MatLex Hub PC: folder `hub/` dalam repo (`Mula MatLex Hub.cmd`, atau npm install + npm start).
           files: MatLex.apk
           make_latest: true

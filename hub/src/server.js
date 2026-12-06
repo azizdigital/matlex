@@ -1,6 +1,6 @@
 /* MatLex Hub · pelayan utama.
-   - wss://<ip>:8787/link  untuk phone MatLex (TLS sendiri + token + semakan rangkaian)
-   - http://127.0.0.1:8788/api/*  untuk Claude Code (MCP) dan hook, hanya dari PC ini, dengan token tempatan
+   - wss://<ip>:8797/link  untuk phone MatLex (port berbeza dari Lekir Hub supaya kedua-duanya boleh jalan serentak) (TLS sendiri + token + semakan rangkaian)
+   - http://127.0.0.1:8798/api/*  untuk Claude Code (MCP) dan hook, hanya dari PC ini, dengan token tempatan
    - rakan tempatan (muka MatLex desktop dalam Electron) tanpa rangkaian */
 'use strict';
 const https = require('https');
@@ -21,9 +21,9 @@ const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-�
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 class Hub extends EventEmitter {
-  constructor({ config, cert, pc, claude, whisper, email, obs, jobs, focus, confirmOnPc }) {
+  constructor({ config, cert, pc, claude, codex, whisper, email, obs, jobs, focus, confirmOnPc }) {
     super();
-    Object.assign(this, { config, cert, pc, claude, whisper, email, obs, jobs, focus, confirmOnPc });
+    Object.assign(this, { config, cert, pc, claude, codex, whisper, email, obs, jobs, focus, confirmOnPc });
     this.clients = new Map();      // key -> client
     this.seq = 1;
     this.deckState = {};
@@ -174,11 +174,7 @@ class Hub extends EventEmitter {
   }
 
   welcome(client) {
-    const cfg = this.cfg, shared = Object.assign({}, cfg.shared);
-    if (cfg.shareKeys) {
-      const g = this.config.getSecret('geminiKey'), q = this.config.getSecret('groqKey');
-      if (g) shared.geminiKey = g; if (q) shared.groqKey = q;
-    }
+    const cfg = this.cfg, shared = { userName: (cfg.shared && cfg.shared.userName) || '' };   // tiada kunci AI dikongsi: AI berjalan di PC
     client.send({
       t: 'welcome', hub: { name: cfg.name, version: VERSION },
       shared, deck: this.phoneDeck(), apps: cfg.apps || null,
@@ -196,7 +192,7 @@ class Hub extends EventEmitter {
     if (!m || typeof m.t !== 'string') return;
     client.lastActive = Date.now();
     const reply = (ok, extra = {}) => { if (m.reqId) client.send(Object.assign({ t: 'reply', reqId: m.reqId, ok }, extra)); };
-    const fail = e => { const msg = (e && e.message) || String(e); this.log(`${client.name} · ${m.t}: ${msg}`, 'warn'); reply(false, { error: msg }); };
+    const fail = e => { const msg = (e && e.message) || String(e); this.log(`${client.name} · ${m.t}: ${msg}`, 'warn'); reply(false, { error: msg, code: ai.code(e) }); };
     try {
       switch (m.t) {
         case 'hello': {
@@ -210,23 +206,27 @@ class Hub extends EventEmitter {
         case 'memory': if (m.op === 'set' && Array.isArray(m.facts)) this.syncMemory(client, m.facts); return;
         case 'pc': { const text = await this.pc.run(m.cmd, m.arg, client.name); this.log(`${client.name}: PC ${m.cmd}${m.arg ? ' ' + String(m.arg).slice(0, 40) : ''}`); return reply(true, { text }); }
         case 'deck': { const text = await this.pressDeck(m.id, client); return reply(true, { text }); }
-        case 'claude': {
-          if ((this.cfg.permissions || {}).claude === 'off') throw new Error('Claude Code dimatikan di Hub');
-          this.log(`${client.name}: tanya Claude`);
-          const text = await this.claude.ask({ system: m.system, prompt: String(m.prompt || '').slice(0, 20000), image: m.image || null });
-          return reply(true, { text });
+        case 'ai': case 'claude': {
+          const engine = m.t === 'claude' ? 'claude' : ai.engineOf(m.engine);
+          if (engine === 'claude' && (this.cfg.permissions || {}).claude === 'off') throw Object.assign(new Error('Claude dimatikan di Hub'), { code: 'disabled' });
+          this.log(`${client.name}: tanya ${ai.NAME[engine]}${m.image ? ' (dengan gambar)' : ''}`);
+          const t0 = Date.now();
+          const text = await ai.ask(engine, { system: String(m.system || '').slice(0, 20000), prompt: String(m.prompt || '').slice(0, 20000), image: m.image || null }, { claude: this.claude, codex: this.codex });
+          this.log(`${ai.NAME[engine]} jawab dalam ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+          return reply(true, { text, via: engine });
         }
         case 'search': return reply(true, { results: await search(String(m.q || '').slice(0, 300)) });
         case 'email': return reply(true, { text: await this.email.send(m) });
         case 'dev': {
-          this.log(`${client.name}: ubah ${m.repo} · ${String(m.task || '').slice(0, 60)}`);
-          this.emit('busy', { what: 'dev', repo: m.repo, on: true });
-          try { const r = await this.claude.dev({ repo: m.repo, task: String(m.task || '') }); return reply(true, r); }
-          finally { this.emit('busy', { what: 'dev', repo: m.repo, on: false }); }
+          const engine = ai.engineOf(m.engine);
+          this.log(`${client.name}: ${ai.NAME[engine]} ubah ${m.repo} · ${String(m.task || '').slice(0, 60)}`);
+          this.emit('busy', { what: 'dev', repo: m.repo, engine, on: true });
+          try { const r = await (engine === 'claude' ? this.claude : this.codex).dev({ repo: m.repo, task: String(m.task || '') }); return reply(true, r); }
+          finally { this.emit('busy', { what: 'dev', repo: m.repo, engine, on: false }); }
         }
         case 'devPush': { const text = await this.claude.push({ repo: m.repo, devId: m.devId }); this.log(text); return reply(true, { text }); }
         case 'job': {
-          if (m.op === 'add') { const j = this.jobs.add({ when: m.when, prompt: m.prompt }); this.emit('jobs'); return reply(true, { id: j.id, text: `Dijadualkan: ${j.label}` }); }
+          if (m.op === 'add') { const j = this.jobs.add({ when: m.when, prompt: m.prompt, engine: ai.engineOf(m.engine) }); this.emit('jobs'); return reply(true, { id: j.id, text: `Dijadualkan: ${j.label}` }); }
           if (m.op === 'list') return reply(true, { jobs: this.jobs.list().map(j => ({ id: j.id, label: j.label, prompt: j.prompt, enabled: j.enabled })) });
           if (m.op === 'remove') { this.jobs.remove(m.id); this.emit('jobs'); return reply(true, { text: 'Dibuang' }); }
           throw new Error('op job tidak dikenali');
@@ -299,12 +299,12 @@ class Hub extends EventEmitter {
       case 'app': return this.pc.run('open_app', a.name);
       case 'text': return this.pc.run('type_text', a.text);
       case 'keys': return this.pc.run('keys', a.keys);
-      case 'claude': {
-        const target = client || this.primary();
-        ai.think(String(a.prompt || ''), { claude: this.claude, getSecret: k => this.config.getSecret(k) })
-          .then(r => { if (target) target.send({ t: 'say', text: r.text.slice(0, 1500), emotion: 'happy' }); this.log('Deck Claude siap (' + r.via + ')'); })
+      case 'ai': case 'claude': {   // 'claude' = jenis lama (deck dari Lekir): guna Claude
+        const target = client || this.primary(), engine = a.type === 'claude' ? 'claude' : ai.engineOf(a.engine || (this.cfg.ai || {}).engine);
+        ai.think(String(a.prompt || '') + '\n\n(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh MatLex. Tiada markdown.)', { engine, claude: this.claude, codex: this.codex })
+          .then(r => { if (target) target.send({ t: 'say', text: r.text.slice(0, 1500), emotion: 'happy' }); this.log(`Deck ${ai.NAME[engine]} siap`); })
           .catch(e => { if (target) target.send({ t: 'alert', text: e.message, level: 'error' }); });
-        return 'Claude sedang buat…';
+        return `${ai.NAME[engine]} sedang buat…`;
       }
       case 'multi': { const out = []; for (const s of a.steps || []) { out.push(await this.runAction(s, client)); await new Promise(r => setTimeout(r, s.delay || 150)); } return out.filter(Boolean).pop() || 'OK'; }
       default: throw new Error('Butang ini belum ada tindakan (ubah di panel Hub › Deck)');
@@ -345,10 +345,11 @@ Jangan reka maklumat yang tiada dalam transkrip.
 
 TRANSKRIP:
 ${text}`;
-    const r = await ai.think(prompt, { claude: this.claude, getSecret: k => this.config.getSecret(k) });
+    const engine = ai.engineOf((this.cfg.ai || {}).minutesEngine || (this.cfg.ai || {}).engine);
+    const r = await ai.think(prompt, { engine, claude: this.claude, codex: this.codex });
     const out = txtFile.replace(/\.txt$/i, '') + ' - minit.md';
     fs.writeFileSync(out, r.text, 'utf8');
-    this.log(`Minit mesyuarat siap (${r.via})`);
+    this.log(`Minit mesyuarat siap (${ai.NAME[r.via] || r.via})`);
     this.broadcast({ t: 'alert', title: 'Mesyuarat', text: 'Minit mesyuarat siap dan disimpan di PC.' });
     return out;
   }

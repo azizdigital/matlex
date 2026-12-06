@@ -1,5 +1,5 @@
 /* MatLex Hub · kerja berjadual. Contoh: "weekdays 08:00" -> "ringkaskan berita teknologi hari ini".
-   Bila tiba masa, hub tanya Claude Code (atau Gemini/Groq) dan hantar jawapan ke MatLex. */
+   Bila tiba masa, hub tanya ChatGPT (Codex) atau Claude Code dan hantar jawapan ke MatLex. */
 'use strict';
 const crypto = require('crypto');
 
@@ -40,11 +40,11 @@ function describe(p) {
 class Jobs {
   constructor(cfgApi, runner, log) { this.cfgApi = cfgApi; this.runner = runner; this.log = log || (() => {}); this.timer = 0; this.running = new Set(); }
   list() { return this.cfgApi.get().jobs || []; }
-  add({ when, prompt, deliver = 'say' }) {
+  add({ when, prompt, deliver = 'say', engine = 'chatgpt' }) {
     const p = parseWhen(when);
     if (!p) throw new Error('Masa tidak difahami. Contoh: "daily 08:00", "weekdays 7:30", "jumaat 21:00", "2026-12-31 20:00"');
     if (!prompt || String(prompt).trim().length < 3) throw new Error('Apa yang perlu dibuat?');
-    const job = { id: crypto.randomBytes(4).toString('hex'), when: String(when), plan: p, label: describe(p), prompt: String(prompt).slice(0, 2000), deliver, enabled: true, lastRun: '', lastResult: '' };
+    const job = { id: crypto.randomBytes(4).toString('hex'), when: String(when), plan: p, label: describe(p), prompt: String(prompt).slice(0, 2000), deliver, engine: engine === 'claude' ? 'claude' : 'chatgpt', enabled: true, lastRun: '', lastResult: '' };
     const cfg = this.cfgApi.get(); cfg.jobs = (cfg.jobs || []).concat(job); this.cfgApi.save();
     this.log(`Kerja berjadual ditambah: ${job.label} · ${job.prompt.slice(0, 60)}`);
     return job;

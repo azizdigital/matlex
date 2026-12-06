@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, $ = L.$;
   const COLORS = [['', 'Ikut gaya'], ['#33E6FF', 'Cyan'], ['#3CF0D2', 'Teal'], ['#8CFF1A', 'Hijau'], ['#7CFFB2', 'Hijau lembut'], ['#FFD23F', 'Kuning'], ['#FF7AB6', 'Merah jambu'], ['#B48CFF', 'Ungu'], ['#FFFFFF', 'Putih']];
-  const LOOKS = [['minimal', 'Minimal', '#05070A', '#33E6FF'], ['hud', 'HUD', '#020703', '#8CFF1A'], ['pixel', 'Pixel', '#120E22', '#7CFFB2']];
+  const LOOKS = [['matlex', 'MatLex', '#030A1A', '#38C6FF'], ['minimal', 'Minimal', '#05070A', '#33E6FF'], ['hud', 'HUD', '#020703', '#8CFF1A'], ['pixel', 'Pixel', '#120E22', '#7CFFB2']];
 
   const f = {
     text: (k, label, help, type = 'text') => `<div class="field"><label for="s-${k}">${label}</label><input id="s-${k}" data-k="${k}" type="${type}" value="${L.esc(L.S[k])}">${help ? `<small>${help}</small>` : ''}</div>`,
@@ -19,7 +19,7 @@
     $('settingsBody').innerHTML = `
       ${f.sel('uiLang', 'Bahasa / Language', [['ms', 'Bahasa Melayu'], ['en', 'English']])}
       <h3>Rupa</h3>${f.looks()}
-      ${f.sw('lookByTime', 'Tukar gaya ikut masa (HUD siang, minimal malam)')}
+      ${f.sw('lookByTime', 'Tukar gaya ikut masa (HUD siang, MatLex malam)')}
       ${f.sel('eyeColor', 'Warna mata', COLORS)}
       ${f.sw('oledShift', 'Lindungi skrin OLED (anjak sedikit setiap 2 minit)')}
       ${f.sw('dimIdle', 'Malapkan skrin bila idle')}

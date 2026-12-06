@@ -37,7 +37,7 @@ function show(tab) {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab === 'pair') loadQr();
   if (tab === 'deck') loadDeck();
-  if (tab === 'claude') { loadClaude(); loadSkills(); loadJobs(); }
+  if (tab === 'claude') { loadCodex(); loadClaude(); loadSkills(); loadJobs(); }
   if (tab === 'meet') loadMeet();
   if (tab === 'memory') loadMemory();
   if (tab === 'settings') loadSettings();
@@ -57,7 +57,7 @@ window.hub.on('tab', t => show(t));
     t++; if (t % 220 === 0) blink = 8;
     x.clearRect(0, 0, 88, 44);
     const h = blink > 0 ? 3 : 18; if (blink > 0) blink--;
-    x.fillStyle = '#33E6FF'; x.shadowColor = '#33E6FF'; x.shadowBlur = 10;
+    x.fillStyle = '#38C6FF'; x.shadowColor = '#38C6FF'; x.shadowBlur = 10;
     const gx = Math.sin(t / 90) * 3;
     for (const cx of [26, 62]) { x.beginPath(); x.roundRect(cx - 9 + gx, 22 - h / 2, 18, h, 6); x.fill(); }
     requestAnimationFrame(draw);
@@ -75,16 +75,17 @@ async function loadStatus() {
   $('netBadge').textContent = netText; $('netBadge').className = 'badge ' + (n.hotspotOn || n.trusted ? 'ok' : 'warn');
   $('stNet').textContent = n.hotspotOn ? 'Hotspot' : n.trusted ? 'WiFi rumah' : n.ssid ? 'Disekat' : 'USB sahaja';
   $('stNetNote').textContent = n.trusted || n.hotspotOn ? 'Phone boleh bersambung' : 'Hanya hotspot PC / USB diterima';
-  $('stClaude').textContent = status.claude.installed ? 'Sedia' : 'Belum';
-  $('stClaudeNote').textContent = status.claude.installed ? status.claude.version : 'Pasang di tab Claude Code';
+  const cx = status.codex || {};
+  $('stClaude').textContent = cx.installed && cx.loggedIn ? 'ChatGPT sedia' : 'Belum';
+  $('stClaudeNote').textContent = cx.installed ? (cx.loggedIn ? 'Claude: ' + (status.claude.installed ? 'ada' : 'tiada') : 'Log masuk ChatGPT di tab Otak AI') : 'Pasang ChatGPT di tab Otak AI';
   renderClients(status.clients);
   const ck = [
     [status.pcSupported && status.pcReady, status.pcSupported ? (status.pcReady ? 'Kawalan PC sedia' : 'Kawalan PC sedang bermula…') : 'Kawalan PC hanya untuk Windows'],
     [n.hotspotOn || n.trusted, n.hotspotOn || n.trusted ? 'Rangkaian selamat untuk phone' : 'Hidupkan hotspot PC atau tanda WiFi rumah sebagai dipercayai'],
     [status.clients.length > 0, status.clients.length ? 'Phone MatLex bersambung' : 'Pair phone dengan QR'],
+    [cx.installed && cx.loggedIn, cx.installed ? (cx.loggedIn ? 'ChatGPT (Codex) sedia' : 'ChatGPT belum log masuk (tab Otak AI)') : 'ChatGPT (Codex) belum dipasang (tab Otak AI)'],
     [status.claude.installed, status.claude.installed ? 'Claude Code dijumpai' : 'Claude Code belum dipasang (pilihan)'],
     [status.whisper.bin && status.whisper.modelReady, status.whisper.bin && status.whisper.modelReady ? 'Whisper sedia untuk mesyuarat' : 'Whisper belum dipasang (pilihan)'],
-    [status.secrets.geminiKey, status.secrets.geminiKey ? 'Kunci Gemini ada di hub' : 'Kunci Gemini di hub (pilihan)'],
     [status.email, status.email ? 'Gmail disediakan' : 'Gmail belum disediakan (pilihan)']
   ];
   $('checklist').innerHTML = ck.map(([ok, t]) => `<li class="${ok ? 'ok' : 'bad'}">${esc(t)}</li>`).join('');
@@ -206,6 +207,29 @@ $('btnEditor').addEventListener('click', async e => {
   if (id === 'btnRight' && i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); renderDeck(); }
 });
 
+/* ---------- ChatGPT (Codex) ---------- */
+async function loadCodex(force) {
+  if (!cfg) cfg = await safe(() => call('config'));
+  const s = await safe(() => call('codex:status'));
+  $('codexStatus').innerHTML = !s || !s.installed ? '○ ChatGPT (Codex CLI) belum dipasang di PC ini.'
+    : `<span class="dot" style="display:inline-block"></span> Codex ${esc(s.version)} · ${s.loggedIn ? 'log masuk ✓' : '<b>belum log masuk</b>'} <span class="small muted">${esc(s.loggedIn ? (s.account || '') : '')}</span>`;
+  $('codexSearch').checked = !cfg.codex || cfg.codex.search !== false;
+  const a = cfg.ai || {}; $('aiMinutes').value = a.minutesEngine || 'chatgpt'; $('aiDeck').value = a.engine || 'chatgpt';
+}
+$('btnCodexInstall').onclick = () => safe(() => call('codex:install'), 'Tetingkap pemasangan dibuka');
+$('btnCodexLogin').onclick = () => safe(() => call('codex:login'), 'Log masuk dalam pelayar yang dibuka');
+$('btnCodexRecheck').onclick = () => { loadCodex(true); loadStatus(); };
+$('codexSearch').onchange = async () => { cfg.codex = Object.assign({}, cfg.codex, { search: $('codexSearch').checked }); await safe(() => call('setConfig', { codex: cfg.codex }), 'Disimpan'); };
+const saveAi = async () => { cfg.ai = Object.assign({}, cfg.ai, { minutesEngine: $('aiMinutes').value, engine: $('aiDeck').value }); await safe(() => call('setConfig', { ai: cfg.ai }), 'Disimpan'); };
+$('aiMinutes').onchange = saveAi; $('aiDeck').onchange = saveAi;
+$('btnCodexAsk').onclick = async () => {
+  const q = $('codexQ').value.trim(); if (!q) return;
+  $('codexA').textContent = 'ChatGPT sedang berfikir…'; $('btnCodexAsk').disabled = true;
+  const r = await safe(() => call('codex:ask', q)); $('btnCodexAsk').disabled = false;
+  $('codexA').textContent = r || '(gagal)';
+};
+$('btnClaudeLogin').onclick = () => safe(() => call('claude:login'), 'Log masuk dalam tetingkap yang dibuka');
+
 /* ---------- Claude ---------- */
 async function loadClaude(force) {
   const s = await safe(() => call('claude:status'));
@@ -233,7 +257,7 @@ async function loadJobs() {
   $('jobList').innerHTML = list.length ? list.map(j => `<div class="item"><label class="check" style="margin:0"><input type="checkbox" data-jt="${esc(j.id)}" ${j.enabled ? 'checked' : ''}></label><div class="grow"><b>${esc(j.label)}</b><small>${esc(j.prompt)}</small>${j.lastResult ? `<small>Terakhir: ${esc(j.lastResult.slice(0, 140))}</small>` : ''}</div>
     <button class="btn ghost small" data-jr="${esc(j.id)}">Jalankan</button><button class="btn ghost small danger" data-jd="${esc(j.id)}">Padam</button></div>`).join('') : '<p class="muted small">Tiada kerja berjadual. Boleh juga minta dari phone: "MatLex, setiap pagi hari bekerja pukul 8 ringkaskan berita teknologi".</p>';
 }
-$('btnJobAdd').onclick = async () => { const w = $('jobWhen').value.trim(), p = $('jobPrompt').value.trim(); if (await safe(() => call('jobs:add', w, p), 'Ditambah')) { $('jobPrompt').value = ''; loadJobs(); } };
+$('btnJobAdd').onclick = async () => { const w = $('jobWhen').value.trim(), p = $('jobPrompt').value.trim(); if (await safe(() => call('jobs:add', w, p, $('jobEngine').value), 'Ditambah')) { $('jobPrompt').value = ''; loadJobs(); } };
 $('jobList').addEventListener('click', async e => {
   const r = e.target.closest('[data-jr]'); if (r) { await safe(() => call('jobs:run', r.dataset.jr), 'Sedang dijalankan…'); }
   const d = e.target.closest('[data-jd]'); if (d && confirm('Padam kerja ini?')) { await safe(() => call('jobs:remove', d.dataset.jd)); loadJobs(); }
@@ -282,7 +306,7 @@ async function loadSettings() {
   cfg = await safe(() => call('config')); if (!cfg) return;
   if (!status) await loadStatus();
   renderWifi();
-  $('allowHotspot').checked = cfg.allowHotspot; $('allowUsb').checked = cfg.allowUsb; $('shareKeys').checked = cfg.shareKeys;
+  $('allowHotspot').checked = cfg.allowHotspot; $('allowUsb').checked = cfg.allowUsb;
   $('permList').innerHTML = Object.entries(PERMS).map(([k, t]) => `<span>${esc(t)}</span><select data-perm="${k}"><option value="allow">Benarkan</option><option value="pc">Tanya di PC</option><option value="off">Tutup</option></select>`).join('');
   document.querySelectorAll('[data-perm]').forEach(s => { s.value = cfg.permissions[s.dataset.perm] || 'off'; });
   $('gmailUser').value = cfg.gmailUser || ''; $('obsUrl').value = cfg.obsUrl || '';
@@ -290,7 +314,7 @@ async function loadSettings() {
   $('distract').value = (cfg.focus.distract || []).map(s => s.trim()).join(', ');
   $('hubLang').value = cfg.uiLang === 'en' ? 'en' : 'ms';
   $('startFace').checked = !!cfg.startFace; $('autoStart').checked = !!status.autoStart;
-  for (const k of ['geminiKey', 'groqKey', 'gmailPass', 'obsPass']) { const el = $('sec-' + k); el.value = ''; el.placeholder = status.secrets[k] ? '•••••••• (sudah disimpan; isi untuk tukar)' : el.placeholder.replace(/^•.*$/, ''); }
+  for (const k of ['gmailPass', 'obsPass']) { const el = $('sec-' + k); el.value = ''; el.placeholder = status.secrets[k] ? '•••••••• (sudah disimpan; isi untuk tukar)' : el.placeholder.replace(/^•.*$/, ''); }
 }
 function renderWifi() {
   $('wifiList').innerHTML = (cfg.trustedWifi || []).map((w, i) => `<span class="chip">${esc(w)}<button data-w="${i}" title="Buang">×</button></span>`).join('') || '<span class="muted small">Tiada WiFi dipercayai.</span>';
@@ -301,12 +325,12 @@ $('btnWifiCurrent').onclick = () => { const s = status && status.net.ssid; if (!
 $('btnSaveSettings').onclick = async () => {
   const perms = {}; document.querySelectorAll('[data-perm]').forEach(s => { perms[s.dataset.perm] = s.value; });
   const patch = {
-    trustedWifi: cfg.trustedWifi, allowHotspot: $('allowHotspot').checked, allowUsb: $('allowUsb').checked, shareKeys: $('shareKeys').checked,
+    trustedWifi: cfg.trustedWifi, allowHotspot: $('allowHotspot').checked, allowUsb: $('allowUsb').checked,
     permissions: perms, gmailUser: $('gmailUser').value.trim(), obsUrl: $('obsUrl').value.trim() || 'ws://127.0.0.1:4455',
     name: $('hubName').value.trim() || cfg.name, shared: Object.assign({}, cfg.shared, { userName: $('sharedName').value.trim() }),
     focus: Object.assign({}, cfg.focus, { distract: $('distract').value.split(',').map(s => s.trim()).filter(Boolean) }), startFace: $('startFace').checked
   };
-  for (const k of ['geminiKey', 'groqKey', 'gmailPass', 'obsPass']) { const v = $('sec-' + k).value.trim(); if (v) await safe(() => call('setSecret', k, v)); }
+  for (const k of ['gmailPass', 'obsPass']) { const v = $('sec-' + k).value.trim(); if (v) await safe(() => call('setSecret', k, v)); }
   await safe(() => call('autoStart', $('autoStart').checked));
   if (await safe(() => call('setConfig', patch), 'Tetapan disimpan')) { await loadStatus(); loadSettings(); }
 };
@@ -317,7 +341,7 @@ $('btnOpenData').onclick = () => call('open', 'data');
 function logLine(e) { return `<div class="${esc(e.level)}"><time>${new Date(e.at).toLocaleTimeString('ms-MY')}</time>${esc(e.text)}</div>`; }
 async function loadLogs() { const l = await safe(() => call('logs')) || []; $('logList').innerHTML = l.map(logLine).join(''); $('logList').scrollTop = 1e9; }
 window.hub.on('log', e => { const el = $('logList'); el.insertAdjacentHTML('beforeend', logLine(e)); while (el.children.length > 400) el.firstChild.remove(); el.scrollTop = 1e9; });
-window.hub.on('busy', b => { if (b.what === 'dev') toast(b.on ? `Claude Code sedang ubah ${b.repo}…` : `Claude Code selesai dengan ${b.repo}`); });
+window.hub.on('busy', b => { const w = b.engine === 'claude' ? 'Claude' : 'ChatGPT'; if (b.what === 'dev') toast(b.on ? `${w} sedang ubah ${b.repo}…` : `${w} selesai dengan ${b.repo}`); });
 
 /* ---------- bahasa panel ---------- */
 async function setLang(l, save) {

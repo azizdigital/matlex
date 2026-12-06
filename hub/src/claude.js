@@ -28,9 +28,9 @@ class Claude {
 
   async call(prompt, { cwd, tools, extraArgs = [], timeout = 180000, maxTurns = 6, env = {} } = {}) {
     const cfg = this.getCfg();
-    if (cfg.claude && cfg.claude.enabled === false) throw new Error('Claude Code dimatikan di Hub');
+    if (cfg.claude && cfg.claude.enabled === false) throw Object.assign(new Error('Claude Code dimatikan di Hub'), { code: 'disabled' });
     const b = await this.bin();
-    if (!b) throw new Error('Claude Code belum dipasang di PC. Pasang dulu, kemudian log masuk dengan akaun Claude Pro.');
+    if (!b) throw Object.assign(new Error('Claude Code belum dipasang di PC. Pasang dulu, kemudian log masuk dengan akaun Claude Pro.'), { code: 'notinstalled' });
     const args = ['-p', '--output-format', 'json', '--max-turns', String(maxTurns)];
     if (tools) args.push('--allowedTools', tools);
     if (cfg.claude && cfg.claude.model) args.push('--model', cfg.claude.model);
@@ -43,10 +43,10 @@ class Claude {
       let j = null;
       try { j = JSON.parse(r.stdout.trim().split('\n').filter(Boolean).pop()); } catch (e) { /* bukan JSON */ }
       if (j && j.type === 'result') {
-        if (j.is_error || (j.subtype && j.subtype !== 'success' && !j.result)) throw new Error(friendly(j.result || j.subtype || 'ralat'));
+        if (j.is_error || (j.subtype && j.subtype !== 'success' && !j.result)) throw friendly(j.result || j.subtype || 'ralat');
         return { text: String(j.result || '').trim(), cost: j.total_cost_usd, session: j.session_id };
       }
-      throw new Error(friendly(r.stderr || r.stdout || 'Claude Code tidak menjawab'));
+      throw friendly(r.stderr || r.stdout || 'Claude Code tidak menjawab');
     } finally { this.busy--; }
   }
 
@@ -147,12 +147,14 @@ Rules:
   }
 }
 
+/* ralat Claude Code -> Error dengan mesej BM + kod untuk phone (nologin | quota | timeout | server) */
 function friendly(s) {
   s = String(s || '').trim();
-  if (/not logged in|login|authenticate|\/login/i.test(s)) return 'Claude Code belum log masuk. Di PC buka terminal, taip "claude" dan log masuk dengan akaun Claude Pro.';
-  if (/usage limit|rate limit|limit reached/i.test(s)) return 'Had penggunaan Claude Pro dah sampai. Cuba lagi nanti.';
-  if (/tamat masa/.test(s)) return 'Claude Code ambil masa terlalu lama.';
-  return s.split('\n').slice(-3).join(' ').slice(0, 300);
+  const E = (m, code) => Object.assign(new Error(m), { code });
+  if (/not logged in|login|authenticate|\/login/i.test(s)) return E('Claude Code belum log masuk. Di PC buka terminal, taip "claude" dan log masuk dengan akaun Claude Pro.', 'nologin');
+  if (/usage limit|rate limit|limit reached/i.test(s)) return E('Had penggunaan Claude Pro dah sampai. Cuba lagi nanti.', 'quota');
+  if (/tamat masa/.test(s)) return E('Claude Code ambil masa terlalu lama.', 'timeout');
+  return E(s.split('\n').slice(-3).join(' ').slice(0, 300) || 'Claude Code tidak menjawab', 'server');
 }
 
-module.exports = { Claude };
+module.exports = { Claude, friendly };

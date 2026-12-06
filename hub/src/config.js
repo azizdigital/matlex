@@ -1,5 +1,5 @@
 /* MatLex Hub · tetapan. Disimpan dalam %APPDATA%\MatLexHub\config.json.
-   Kunci API dan kata laluan disulitkan dengan safeStorage Windows (DPAPI) bila ada. */
+   Kata laluan (Gmail, OBS) disulitkan dengan safeStorage Windows (DPAPI) bila ada. */
 'use strict';
 const fs = require('fs');
 const crypto = require('crypto');
@@ -7,13 +7,13 @@ const os = require('os');
 const paths = require('./paths');
 const { defaultDeck } = require('./deck-default');
 
-const SECRET_KEYS = ['geminiKey', 'groqKey', 'gmailPass', 'obsPass'];
+const SECRET_KEYS = ['gmailPass', 'obsPass'];
 const FILE = paths.file('config.json');
 
 const DEFAULTS = () => ({
   name: os.hostname() || 'PC',
-  port: 8787,
-  apiPort: 8788,
+  port: 8797,               // Lekir Hub guna 8787/8788: MatLex Hub boleh jalan serentak
+  apiPort: 8798,
   token: crypto.randomBytes(24).toString('hex'),
   localToken: crypto.randomBytes(24).toString('hex'),
   /* rangkaian yang dibenarkan */
@@ -27,16 +27,18 @@ const DEFAULTS = () => ({
     open_app: 'allow', open_url: 'allow', type_text: 'allow', keys: 'allow',
     shutdown: 'off', restart: 'off', email: 'allow', dev: 'allow', obs: 'allow', claude: 'allow'
   },
-  shareKeys: true,          // hantar kunci Gemini/Groq hub ke phone yang belum ada kunci
-  shared: { userName: '', liveVoice: '' },
+  shared: { userName: '' },
+  /* otak AI: chatgpt (Codex CLI, akaun ChatGPT) | claude (Claude Code, pelan Pro). Phone pilih untuk setiap soalan. */
+  ai: { engine: 'chatgpt', minutesEngine: 'chatgpt' },
+  codex: { enabled: true, model: '', search: true },
   gmailUser: '',
   obsUrl: 'ws://127.0.0.1:4455',
   whisper: { model: 'small', lang: 'auto', threads: 0, binUrl: '', binPath: '', prompt: 'Mesyuarat dalam Bahasa Melayu dan English.', autoSummary: false, summariseUploads: true },
   claude: { enabled: true, model: '', chatTools: 'WebSearch,WebFetch', reposDir: '', skills: true },
   focus: { distract: ['youtube', 'facebook', 'tiktok', 'instagram', 'netflix', 'twitter', 'x', 'reddit', 'steam', 'shopee', 'lazada', 'twitch'] },
   uiLang: 'ms',             // bahasa panel: ms | en
-  dictationHotkey: 'CommandOrControl+Alt+L',
-  faceHotkey: 'CommandOrControl+Alt+K',
+  dictationHotkey: 'CommandOrControl+Alt+M',   // Lekir Hub guna Ctrl+Alt+L / K
+  faceHotkey: 'CommandOrControl+Alt+J',
   startFace: false,
   apps: null,               // null = guna senarai dalam app MatLex
   deck: defaultDeck(),

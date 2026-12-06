@@ -66,7 +66,7 @@
     const convo = messages.slice(-8).map(m => `${m.role === 'user' ? 'Owner' : (L.S.botName || 'MatLex')}: ${m.content}`).join('\n');
     let r;
     try { r = await L.link.request('ai', { engine, system, prompt: convo, image: imageB64 || null }, 320000); }   // Hub beri AI sehingga 300 s (skill/carian)
-    catch (e) { throw { code: e && e.code === 'timeout' ? 'timeout' : e && e.code || 'server', engine, detail: e && (e.error || e.message) }; }
+    catch (e) { const m = e && e.message; throw { code: m === 'timeout' ? 'timeout' : m === 'hub-offline' ? 'nopc' : (e && e.code) || 'server', engine, detail: e && (e.friendly || m) }; }
     if (r && r.error) throw { code: r.code || 'server', engine, detail: r.error };
     L.usage(engine);
     return (r && r.text) || '';
@@ -191,7 +191,7 @@
       const at = parseClock(m[1], m[2], m[3] || (parseInt(m[1], 10) < 12 ? 'pagi' : '')); L.tasks.add('alarm', { text: 'Alarm', at });
       return { text: `Alarm pukul ${L.fmtTime12(new Date(at))} dah set.`, emotion: 'happy' };
     }
-    if ((m = t.match(/tukar\s+(?:gaya|rupa|style)\s+(?:ke\s+)?(minimal|hud|pixel|piksel)/))) {
+    if ((m = t.match(/tukar\s+(?:gaya|rupa|style)\s+(?:ke\s+)?(matlex|minimal|hud|pixel|piksel)/))) {
       L.S.look = m[1] === 'piksel' ? 'pixel' : m[1]; L.save(); L.ui.applyLook();
       return { text: 'Macam mana rupa baru saya?', emotion: 'excited' };
     }
@@ -214,6 +214,7 @@
     if (c === 'notinstalled') return `${who} belum dipasang di PC. Buka MatLex Hub di PC untuk pasang.`;
     if (c === 'quota') return err.engine === 'chatgpt' ? 'Had ChatGPT dah habis buat masa ni. Sebut "guna Claude" kalau nak Claude jawab.' : 'Had Claude dah habis buat masa ni. Cuba lagi kemudian.';
     if (c === 'timeout') return `${who} lambat sangat menjawab. Cuba lagi?`;
+    if (c === 'disabled') return `${who} dimatikan di MatLex Hub.`;
     if (!L.online()) return 'Tiada internet. Saya masih boleh buat jam, timer, reminder, waktu solat dan jawapan offline.';
     return 'Alamak, otak saya tersangkut sekejap. Cuba lagi?';
   }

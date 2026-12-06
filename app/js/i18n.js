@@ -60,7 +60,7 @@
     /* --- settings --- */
     'Bahasa / Language': 'Language / Bahasa', 'Rupa': 'Look', 'Identiti': 'Identity', 'Otak AI': 'AI brain', 'Suara & Mod Live': 'Voice & Live mode', 'Kamera': 'Camera', 'Solat & cuaca': 'Prayer & weather',
     'Hub PC': 'PC Hub', 'Terjemah offline': 'Offline translation', 'Penggunaan hari ini': 'Usage today', 'Data': 'Data',
-    'Tukar gaya ikut masa (HUD siang, minimal malam)': 'Change look by time (HUD by day, minimal at night)', 'Warna mata': 'Eye colour', 'Ikut gaya': 'Match look', 'Hijau': 'Green', 'Hijau lembut': 'Soft green', 'Kuning': 'Yellow', 'Merah jambu': 'Pink', 'Ungu': 'Purple', 'Putih': 'White',
+    'Tukar gaya ikut masa (HUD siang, MatLex malam)': 'Change look by time (HUD by day, MatLex at night)', 'Warna mata': 'Eye colour', 'Ikut gaya': 'Match look', 'Hijau': 'Green', 'Hijau lembut': 'Soft green', 'Kuning': 'Yellow', 'Merah jambu': 'Pink', 'Ungu': 'Purple', 'Putih': 'White',
     'Lindungi skrin OLED (anjak sedikit setiap 2 minit)': 'Protect OLED screen (shift slightly every 2 minutes)', 'Malapkan skrin bila idle': 'Dim screen when idle', 'Tidur waktu malam (11 malam – 6 pagi), skrin gelap': 'Sleep at night (11 pm – 6 am), dark screen',
     'Tunjuk jam selepas idle (saat)': 'Show clock after idle (seconds)', 'Nama robot (juga wake word)': 'Robot name (also the wake word)', 'Nama awak': 'Your name', 'Personaliti': 'Personality',
     'Campur (ikut situasi)': 'Mixed (by situation)', 'Ceria & kelakar': 'Cheerful & funny', 'Tenang & sopan': 'Calm & polite', 'Nakal sikit': 'A bit cheeky', 'Nama phone ini': 'This phone\'s name', 'Contoh: P30 Meja kerja. Dipaparkan di Hub PC.': 'Example: P30 Desk. Shown in the PC Hub.',

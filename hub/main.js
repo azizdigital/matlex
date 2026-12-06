@@ -40,6 +40,7 @@ const cert = require('./src/cert');
 const net = require('./src/net');
 const { PC } = require('./src/pc');
 const { Claude } = require('./src/claude');
+const { Codex } = require('./src/codex');
 const { Whisper } = require('./src/whisper');
 const { Email } = require('./src/email');
 const { OBS } = require('./src/obs');
@@ -60,7 +61,7 @@ if (process.platform === 'win32') app.setAppUserModelId('my.matlex.hub');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'matlex', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
-let tray = null, panel = null, face = null, hub = null, pc = null, claude = null, whisper = null, email = null, obs = null, jobs = null, focus = null, certInfo = null;
+let tray = null, panel = null, face = null, hub = null, pc = null, claude = null, codex = null, whisper = null, email = null, obs = null, jobs = null, focus = null, certInfo = null;
 let facePeer = null, quitting = false;
 
 function send(win, ch, ...args) { if (win && !win.isDestroyed()) win.webContents.send(ch, ...args); }
@@ -184,21 +185,23 @@ async function boot() {
   const log = (t, lvl) => hub ? hub.log(t, lvl) : console.log(t);
   pc = new PC(config.get, confirmOnPc);
   claude = new Claude(config.get, log);
+  codex = new Codex(config.get, log, claude);
   whisper = new Whisper(config.get, log);
   email = new Email(config.get, config.getSecret, log);
   obs = new OBS(config.get, config.getSecret, log);
   focus = new Focus(config.get);
   jobs = new Jobs(config, async job => {
-    const r = await ai.think(`${job.prompt}\n\n(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh MatLex. Maksimum 8 ayat.)`, { claude, getSecret: config.getSecret });
+    const engine = ai.engineOf(job.engine || (config.get().ai || {}).engine);
+    const r = await ai.think(`${job.prompt}\n\n(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh MatLex. Maksimum 8 ayat. Tiada markdown.)`, { engine, claude, codex });
     const target = hub.primary();
     if (target) target.send({ t: 'say', text: r.text.slice(0, 1500), emotion: 'happy' });
     else notify('MatLex · ' + job.label, r.text.slice(0, 250));
-    hub.log(`Kerja berjadual siap (${r.via}): ${job.prompt.slice(0, 50)}`);
+    hub.log(`Kerja berjadual siap (${ai.NAME[r.via] || r.via}): ${job.prompt.slice(0, 50)}`);
     toPanel('jobs');
     return r.text;
   }, log);
 
-  hub = new Hub({ config, cert: certInfo, pc, claude, whisper, email, obs, jobs, focus, confirmOnPc });
+  hub = new Hub({ config, cert: certInfo, pc, claude, codex, whisper, email, obs, jobs, focus, confirmOnPc });
   hub.on('log', e => toPanel('log', e));
   hub.on('clients', list => { toPanel('clients', list); if (tray) tray.setToolTip(`MatLex Hub · ${list.length} peranti`); });
   hub.on('memory', () => toPanel('memory'));
@@ -217,8 +220,8 @@ async function boot() {
   const afterSplash = () => { openPanel(); if (cfg.startFace) openFace(); };
   if (HIDDEN) afterSplash(); else showSplash(afterSplash);
 
-  try { globalShortcut.register(cfg.faceHotkey || 'CommandOrControl+Alt+K', toggleFace); } catch (e) {}
-  try { globalShortcut.register(cfg.dictationHotkey || 'CommandOrControl+Alt+L', () => hub.broadcastOrPrimary({ t: 'command', name: 'listen' })); } catch (e) {}
+  try { globalShortcut.register(cfg.faceHotkey || 'CommandOrControl+Alt+J', toggleFace); } catch (e) {}
+  try { globalShortcut.register(cfg.dictationHotkey || 'CommandOrControl+Alt+M', () => hub.broadcastOrPrimary({ t: 'command', name: 'listen' })); } catch (e) {}
 }
 
 app.on('second-instance', () => openPanel());
@@ -243,7 +246,7 @@ ipcMain.on('face:open', e => {
 ipcMain.on('face:send', (e, s) => { if (facePeer && typeof s === 'string') facePeer.receive(s); });
 
 /* ---------- IPC: panel ---------- */
-const EDITABLE = ['uiLang', 'name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shareKeys', 'shared', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'apps', 'faceHotkey', 'dictationHotkey'];
+const EDITABLE = ['uiLang', 'name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shared', 'ai', 'codex', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'apps', 'faceHotkey', 'dictationHotkey'];
 function handle(ch, fn) {
   ipcMain.handle(ch, async (e, ...args) => {
     if (!panel || e.sender !== panel.webContents) throw new Error('bukan panel');
@@ -257,7 +260,7 @@ handle('status', async () => {
   return {
     version: VERSION, name: cfg.name, port: cfg.port, fingerprint: certInfo.fingerprint,
     net: n, clients: hub.clientList(),
-    claude: await claude.status(), whisper: whisper.status(),
+    claude: await claude.status(), codex: await codex.status(), ai: config.get().ai, whisper: whisper.status(),
     email: email.configured(), pcSupported: pc.supported, pcReady: pc.ready,
     secrets: Object.fromEntries(config.SECRET_KEYS.map(k => [k, config.hasSecret(k)])),
     autoStart: app.getLoginItemSettings({ path: loginExe(), args: loginArgs() }).openAtLogin,
@@ -269,7 +272,7 @@ handle('setConfig', patch => {
   const cfg = config.get();
   for (const k of Object.keys(patch || {})) if (EDITABLE.includes(k)) cfg[k] = patch[k];
   config.saveNow();
-  if (patch && (patch.shared || patch.shareKeys !== undefined || patch.claude)) for (const c of hub.clients.values()) hub.welcome(c);
+  if (patch && (patch.shared || patch.claude)) for (const c of hub.clients.values()) hub.welcome(c);
   return true;
 });
 handle('setSecret', (k, v) => { config.setSecret(k, String(v || '').trim()); return true; });
@@ -311,6 +314,18 @@ handle('pc:test', (cmd, arg) => pc.run(cmd, arg, 'panel'));
 handle('pc:apps', () => pc.raw('list_apps', '', 30000));
 
 handle('claude:status', () => claude.status(true));
+handle('codex:status', () => codex.status(true));
+handle('codex:ask', q => codex.ask({ system: 'You are MatLex, a friendly Malaysian companion robot. Reply briefly in the user\'s language.', prompt: 'Owner: ' + q }));
+/* pasang / log masuk Codex dalam tetingkap terminal yang pemilik nampak (log masuk ChatGPT dibuat dalam pelayar; Hub tidak nampak kata laluan) */
+function openTerminal(title, command) {
+  if (process.platform !== 'win32') throw new Error('Hanya untuk Windows. Jalankan sendiri: ' + command);
+  const { spawn } = require('child_process');
+  spawn(process.env.ComSpec || 'cmd.exe', ['/c', 'start', '"' + title + '"', 'cmd', '/k', command], { detached: true, windowsHide: false, shell: false, windowsVerbatimArguments: true }).unref();
+  return true;
+}
+handle('codex:install', () => openTerminal('Pasang ChatGPT Codex', 'npm install -g @openai/codex && echo. && echo Siap. Tutup tetingkap ini dan tekan Semak semula di MatLex Hub.'));
+handle('codex:login', () => openTerminal('Log masuk ChatGPT', 'codex login && echo. && echo Siap. Tutup tetingkap ini dan tekan Semak semula di MatLex Hub.'));
+handle('claude:login', () => openTerminal('Log masuk Claude', 'claude'));
 handle('skills:list', () => require('./src/skills').list(true).map(s => ({ name: s.name, description: s.description, source: s.source })));
 handle('claude:ask', q => claude.ask({ system: 'You are MatLex, a friendly Malaysian companion robot. Reply briefly in the user\'s language.', prompt: 'Owner: ' + q }));
 /* Claude Code jalankan MCP/hook dengan Node dari laluan TETAP. Versi portable ekstrak ke folder sementara
@@ -354,7 +369,7 @@ handle('whisper:transcribe', async file => { const out = await whisper.transcrib
 handle('whisper:summarise', file => hub.summarise(file));
 
 handle('jobs:list', () => jobs.list());
-handle('jobs:add', (when, prompt) => jobs.add({ when, prompt }));
+handle('jobs:add', (when, prompt, engine) => jobs.add({ when, prompt, engine }));
 handle('jobs:remove', id => { jobs.remove(id); return true; });
 handle('jobs:toggle', (id, on) => { jobs.toggle(id, on); return true; });
 handle('jobs:run', id => { jobs.runNow(id); return true; });

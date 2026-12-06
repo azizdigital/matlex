@@ -13,7 +13,7 @@
     <button data-tab="home" class="on"><i>◉</i>Utama</button>
     <button data-tab="pair"><i>▦</i>Pair phone</button>
     <button data-tab="deck"><i>▣</i>Stream deck</button>
-    <button data-tab="claude"><i>✦</i>Claude Code</button>
+    <button data-tab="claude"><i>✦</i>Otak AI</button>
     <button data-tab="meet"><i>≋</i>Mesyuarat</button>
     <button data-tab="memory"><i>❖</i>Ingatan</button>
     <button data-tab="settings"><i>⚙</i>Tetapan</button>
@@ -33,7 +33,7 @@
     <div class="grid3">
       <div class="card stat"><small>Peranti bersambung</small><b id="stDevices">0</b><span id="stDevicesNote" class="muted">Belum ada phone</span></div>
       <div class="card stat"><small>Rangkaian</small><b id="stNet">…</b><span id="stNetNote" class="muted"></span></div>
-      <div class="card stat"><small>Claude Code</small><b id="stClaude">…</b><span id="stClaudeNote" class="muted"></span></div>
+      <div class="card stat"><small>Otak AI</small><b id="stClaude">…</b><span id="stClaudeNote" class="muted"></span></div>
     </div>
     <div class="grid2">
       <div class="card">
@@ -100,33 +100,50 @@
 
   <!-- CLAUDE -->
   <section id="tab-claude" class="tab">
-    <h1>Claude Code</h1>
+    <h1>Otak AI</h1>
     <div class="grid2">
       <div class="card">
-        <h2>Status</h2>
+        <h2>ChatGPT (Codex) · AI utama</h2>
+        <div id="codexStatus" class="muted">Menyemak…</div>
+        <ol class="steps small">
+          <li>Pasang Node.js LTS dari <a href="#" data-url="https://nodejs.org">nodejs.org</a> (jika belum ada).</li>
+          <li>Tekan <b>Pasang ChatGPT (Codex)</b>. Satu tetingkap hitam akan pasang Codex CLI. Tunggu sampai tertulis Siap.</li>
+          <li>Tekan <b>Log masuk ChatGPT</b>. Pelayar akan buka: pilih <i>Sign in with ChatGPT</i> dan log masuk dengan akaun ChatGPT awak (Free atau Go pun boleh). Kata laluan dimasukkan dalam pelayar, bukan dalam Hub.</li>
+          <li>Tekan <b>Semak semula</b>. Status patut tertulis <i>log masuk ✓</i>.</li>
+        </ol>
+        <div class="row gap"><button id="btnCodexInstall" class="btn">Pasang ChatGPT (Codex)</button><button id="btnCodexLogin" class="btn">Log masuk ChatGPT</button><button id="btnCodexRecheck" class="btn ghost">Semak semula</button></div>
+        <label class="check"><input type="checkbox" id="codexSearch"> ChatGPT boleh cari di internet (berita, harga, jadual)</label>
+        <h2 class="mt">AI untuk kerja Hub</h2>
+        <p class="small muted">Phone pilih AI untuk setiap soalan: ChatGPT, kecuali awak sebut "guna Claude, ..." (satu soalan) atau "tukar ke Claude". Tetapan di bawah untuk kerja yang Hub buat sendiri.</p>
+        <label class="field">Minit mesyuarat <select id="aiMinutes"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option></select></label>
+        <label class="field">Butang deck "Tanya AI" <select id="aiDeck"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option></select></label>
+        <h2 class="mt">Cuba tanya ChatGPT</h2>
+        <div class="row"><input id="codexQ" placeholder="Contoh: terangkan apa itu MCP dalam 3 ayat"><button id="btnCodexAsk" class="btn">Tanya</button></div>
+        <pre id="codexA" class="out"></pre>
+        <h2 class="mt">Claude (Claude Code) · bila diminta</h2>
         <div id="claudeStatus" class="muted">Menyemak…</div>
         <ol class="steps small">
           <li>Pasang Claude Code: buka PowerShell dan taip <code>irm https://claude.ai/install.ps1 | iex</code> (<a href="#" data-url="https://code.claude.com/docs/en/setup">panduan</a>).</li>
-          <li>Buka PowerShell baharu, taip <code>claude</code> sekali dan log masuk dengan akaun Claude Pro awak.</li>
+          <li>Tekan <b>Log masuk Claude</b> (atau buka PowerShell baharu dan taip <code>claude</code>) dan log masuk dengan akaun Claude Pro awak.</li>
           <li>Tekan butang di bawah supaya Claude Code boleh bercakap dengan MatLex (MCP) dan beritahu MatLex bila kerja siap.</li>
         </ol>
-        <div class="row gap"><button id="btnClaudeSetup" class="btn">Sambungkan Claude Code dengan MatLex</button><button id="btnClaudeRecheck" class="btn ghost">Semak semula</button></div>
+        <div class="row gap"><button id="btnClaudeLogin" class="btn">Log masuk Claude</button><button id="btnClaudeSetup" class="btn">Sambungkan Claude Code dengan MatLex</button><button id="btnClaudeRecheck" class="btn ghost">Semak semula</button></div>
         <p class="small muted">Pelan Claude Pro untuk kegunaan peribadi awak sahaja. Jangan kongsi hub ini dengan orang lain.</p>
         <h2 class="mt">Skill Claude</h2>
         <label class="check"><input type="checkbox" id="skillsOn"> Benarkan MatLex guna skill Claude awak</label>
         <p class="small muted">Termasuk skill akaun claude.ai yang disalin oleh Claude Code ke PC ini, skill dalam ~/.claude/skills, dan skill dari plugin Claude Code.</p>
         <div id="skillList" class="list"></div>
-        <h2 class="mt">Cuba tanya</h2>
+        <h2 class="mt">Cuba tanya Claude</h2>
         <div class="row"><input id="claudeQ" placeholder="Contoh: terangkan apa itu MCP dalam 3 ayat"><button id="btnClaudeAsk" class="btn">Tanya</button></div>
         <pre id="claudeA" class="out"></pre>
       </div>
       <div class="card">
         <h2>Kerja berjadual</h2>
         <p class="muted small">MatLex akan buat dan bacakan hasilnya. Contoh masa: <code>weekdays 08:00</code>, <code>daily 21:30</code>, <code>jumaat 9:00 malam</code>, <code>2026-12-31 20:00</code>.</p>
-        <div class="row"><input id="jobWhen" placeholder="Bila" style="max-width:170px"><input id="jobPrompt" placeholder="Apa yang perlu dibuat"><button id="btnJobAdd" class="btn">Tambah</button></div>
+        <div class="row"><input id="jobWhen" placeholder="Bila" style="max-width:170px"><input id="jobPrompt" placeholder="Apa yang perlu dibuat"><select id="jobEngine" style="max-width:120px"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option></select><button id="btnJobAdd" class="btn">Tambah</button></div>
         <div id="jobList" class="list"></div>
         <h2 class="mt">App GitHub awak</h2>
-        <p class="muted small">Cakap di phone: "MatLex, ubah app Dashboard Cuaca, tambah butang refresh". Claude Code ubah di PC, MatLex tunjuk ringkasan, dan hanya push bila awak kata Ya. Perlu Git di PC yang sudah log masuk GitHub.</p>
+        <p class="muted small">Cakap di phone: "MatLex, ubah app Dashboard Cuaca, tambah butang refresh". ChatGPT (atau Claude jika awak pilih) ubah di PC, MatLex tunjuk ringkasan, dan hanya push bila awak kata Ya. Perlu Git di PC yang sudah log masuk GitHub.</p>
       </div>
     </div>
   </section>
@@ -179,11 +196,7 @@
         <div id="permList" class="perm"></div>
       </div>
       <div class="card">
-        <h2>Kunci AI (disimpan disulitkan di PC ini)</h2>
-        <label class="field">Kunci Gemini <input id="sec-geminiKey" type="password" placeholder="tidak berubah jika kosong"></label>
-        <label class="field">Kunci Groq <input id="sec-groqKey" type="password" placeholder="tidak berubah jika kosong"></label>
-        <label class="check"><input type="checkbox" id="shareKeys"> Beri kunci ini kepada phone yang belum ada kunci</label>
-        <h2 class="mt">Gmail (hantar emel melalui MatLex)</h2>
+        <h2>Gmail (hantar emel melalui MatLex)</h2>
         <label class="field">Alamat Gmail <input id="gmailUser" placeholder="nama@gmail.com"></label>
         <label class="field">Kata laluan app Google <input id="sec-gmailPass" type="password" placeholder="16 huruf dari myaccount.google.com/apppasswords"></label>
         <div class="row gap"><button id="btnEmailTest" class="btn ghost">Uji Gmail</button></div>
