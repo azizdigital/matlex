@@ -78,6 +78,7 @@
     'ChatGPT belum log masuk (tab Otak AI)': 'ChatGPT not signed in (AI brain tab)', 'ChatGPT (Codex) belum dipasang (tab Otak AI)': 'ChatGPT (Codex) not installed (AI brain tab)', 'ChatGPT (Codex) sedia': 'ChatGPT (Codex) ready',
     '○ ChatGPT (Codex CLI) belum dipasang di PC ini.': '○ ChatGPT (Codex CLI) is not installed on this PC.', 'belum log masuk': 'not signed in', 'Tetingkap pemasangan dibuka': 'Install window opened',
     'Log masuk dalam pelayar yang dibuka': 'Sign in in the browser that opened', 'ChatGPT sedang berfikir…': 'ChatGPT is thinking…', 'Log masuk dalam tetingkap yang dibuka': 'Sign in in the window that opened', 'Disimpan': 'Saved',
+    'Tanya AI (ChatGPT / Claude)': 'Ask AI (ChatGPT / Claude)', 'Tanya Claude': 'Ask Claude', 'Arahan untuk AI (jawapan dibacakan MatLex)': 'Instruction for the AI (MatLex reads the answer aloud)', 'Ikut tetapan Otak AI': 'Follow the AI brain setting',
   };
   const P = [
     [/^WiFi dipercayai: (.+)$/, 'Trusted WiFi: $1'], [/^WiFi tidak dipercayai: (.+)$/, 'Untrusted WiFi: $1'],

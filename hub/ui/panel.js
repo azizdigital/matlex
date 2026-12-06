@@ -135,7 +135,7 @@ $('btnRotate').onclick = async () => { if (confirm('Tukar token? Semua phone aka
 /* ---------- deck ---------- */
 const PC_CMDS = { mic_toggle: 'Mic hidup/tutup', mic_mute: 'Tutup mic', mic_unmute: 'Buka mic', volume_up: 'Volume naik', volume_down: 'Volume turun', mute: 'Senyapkan PC', play_pause: 'Main / jeda', next: 'Lagu seterusnya', prev: 'Lagu sebelum', stop_media: 'Henti muzik', screenshot: 'Tangkap skrin', lock: 'Kunci PC', open_folder: 'Buka folder MatLex', shutdown: 'Tutup PC', restart: 'Restart PC', cancel_shutdown: 'Batal tutup PC' };
 const OBS_REQ = { ToggleRecord: 'Mula/henti rakam', ToggleStream: 'Mula/henti live', ToggleRecordPause: 'Jeda rakaman', SetCurrentProgramScene: 'Tukar scene', ToggleInputMute: 'Mute input (mic)' };
-const TYPES = { pc: 'Kawalan PC', obs: 'OBS', url: 'Buka laman web', app: 'Buka app', text: 'Taip teks', keys: 'Tekan kekunci', claude: 'Tanya Claude / AI' };
+const TYPES = { pc: 'Kawalan PC', obs: 'OBS', url: 'Buka laman web', app: 'Buka app', text: 'Taip teks', keys: 'Tekan kekunci', ai: 'Tanya AI (ChatGPT / Claude)', claude: 'Tanya Claude' };
 const svg = n => `<svg viewBox="0 0 24 24"><path d="${ICONS[n] || ICONS.more}"/></svg>`;
 
 async function loadDeck() { deck = await safe(() => call('deck:get')); if (deck) { deckPage = Math.min(deckPage, deck.pages.length - 1); renderDeck(); } }
@@ -170,7 +170,8 @@ function renderEditor() {
   if (a.type === 'app') fields = `<label class="field">Nama app (seperti dalam Start Menu)<input data-f="name" value="${esc(a.name || '')}"></label>`;
   if (a.type === 'text') fields = `<label class="field">Teks<textarea data-f="text">${esc(a.text || '')}</textarea></label>`;
   if (a.type === 'keys') fields = `<label class="field">Kekunci (^ = Ctrl, % = Alt, + = Shift, {ENTER}, {F5})<input data-f="keys" value="${esc(a.keys || '')}"></label>`;
-  if (a.type === 'claude') fields = `<label class="field">Arahan untuk Claude / AI (jawapan dibacakan MatLex)<textarea data-f="prompt">${esc(a.prompt || '')}</textarea></label>`;
+  if (a.type === 'claude' || a.type === 'ai') fields = `<label class="field">Arahan untuk AI (jawapan dibacakan MatLex)<textarea data-f="prompt">${esc(a.prompt || '')}</textarea></label>`
+    + (a.type === 'ai' ? `<label class="field">AI<select data-f="engine">${opt({ '': 'Ikut tetapan Otak AI', chatgpt: 'ChatGPT', claude: 'Claude' }, a.engine || '')}</select></label>` : '');
   ed.innerHTML = `<h2>Butang</h2>
     <label class="field">Label<input data-b="label" value="${esc(b.label)}"></label>
     <label class="field">Ikon<select data-b="icon">${Object.keys(ICONS).map(k => `<option ${k === b.icon ? 'selected' : ''}>${k}</option>`).join('')}</select></label>

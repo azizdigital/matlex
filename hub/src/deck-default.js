@@ -35,6 +35,7 @@ function defaultDeck() {
       { id: 'kerja', name: 'Kerja', buttons: [
         { id: 'vscode', label: 'VS Code', icon: 'code', say: ['buka vs code'], action: { type: 'app', name: 'Visual Studio Code' } },
         { id: 'github', label: 'GitHub', icon: 'globe', action: { type: 'url', url: 'https://github.com/azizdigital' } },
+        { id: 'chatgpt', label: 'ChatGPT', icon: 'text', action: { type: 'url', url: 'https://chatgpt.com' } },
         { id: 'claude', label: 'Claude', icon: 'text', action: { type: 'url', url: 'https://claude.ai' } },
         { id: 'save', label: 'Simpan (Ctrl+S)', icon: 'folder', action: { type: 'keys', keys: '^s' } },
         { id: 'salam', label: 'Taip salam', icon: 'text', action: { type: 'text', text: 'Assalamualaikum, ' } },
