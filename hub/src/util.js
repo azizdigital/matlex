@@ -12,10 +12,10 @@ function which(name) {
   if (whichCache[name] !== undefined) return Promise.resolve(whichCache[name]);
   return new Promise(resolve => {
     execFile(isWin ? 'where' : 'which', [name], { windowsHide: true, timeout: 5000 }, (err, out) => {
-      if (err) { resolve(extraLocations(name)); return; }
+      if (err) { const x = extraLocations(name); if (x) whichCache[name] = x; resolve(x); return; }   // tiada: jangan simpan, supaya program yang baru dipasang dijumpai
       const list = String(out).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       const pick = isWin ? (list.find(p => /\.exe$/i.test(p)) || list.find(p => /\.(cmd|bat)$/i.test(p)) || null) : list[0] || null;
-      whichCache[name] = pick || extraLocations(name); resolve(whichCache[name]);
+      const found = pick || extraLocations(name); if (found) whichCache[name] = found; resolve(found);
     });
   });
 }

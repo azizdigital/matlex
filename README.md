@@ -42,13 +42,13 @@ MatLex guna **kunci yang sama dengan Lekir** (`android/signing/matlex.jks.enc` =
 
 ## 2. Pasang MatLex Hub di PC Windows
 
-Perlu: Windows 10/11, [Node.js LTS](https://nodejs.org) 20 atau lebih baharu.
+Perlu: Windows 10/11 (x64). Untuk ChatGPT juga perlu [Node.js LTS](https://nodejs.org) (Codex CLI dipasang dengan npm).
 
-1. Muat turun repo: **Code › Download ZIP**, extract (contoh `Documents\matlex`).
-2. Buka folder `hub`, klik dua kali **`Mula MatLex Hub.cmd`**. Kali pertama ia memasang (beberapa minit).
-3. Panel MatLex Hub terbuka dan ikon MatLex muncul di tray.
+1. Muat turun **MatLex-Hub-Setup.exe** dari https://github.com/azizdigital/matlex/releases/tag/hub (dibina oleh GitHub Actions setiap kali `hub/` atau `app/` berubah di `main`).
+2. Buka fail itu. SmartScreen: **More info › Run anyway**. Ikut installer.
+3. Panel MatLex Hub terbuka dan logo MatLex muncul di tray.
 
-Atau terminal: `cd matlex\hub`, `npm install`, `npm start`. Installer/portable: `npm run dist` → `hub\dist\MatLex-Hub-Setup-<versi>.exe` dan `MatLex-Hub-Portable-<versi>.exe` (SmartScreen › More info › Run anyway). Mod pendrive: folder `MatLexHub-data` di sebelah exe portable (wajib BitLocker To Go).
+Pilihan lain: **MatLex-Hub-Portable.exe** (satu fail, terus jalan; mod pendrive: folder `MatLexHub-data` di sebelah exe, wajib BitLocker To Go), atau dari kod: Download ZIP › `hub` › `Mula MatLex Hub.cmd` (perlu Node.js).
 
 ### Otak AI: ChatGPT (utama)
 

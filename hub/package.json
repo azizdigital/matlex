@@ -1,6 +1,6 @@
 {
   "name": "matlex-hub",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "description": "MatLex Hub PC: sambungan selamat dengan phone MatLex, kawalan PC, stream deck, Claude Code, Whisper offline",
   "main": "main.js",
   "private": true,

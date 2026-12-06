@@ -323,7 +323,11 @@ function openTerminal(title, command) {
   spawn(process.env.ComSpec || 'cmd.exe', ['/c', 'start', '"' + title + '"', 'cmd', '/k', command], { detached: true, windowsHide: false, shell: false, windowsVerbatimArguments: true }).unref();
   return true;
 }
-handle('codex:install', () => openTerminal('Pasang ChatGPT Codex', 'npm install -g @openai/codex && echo. && echo Siap. Tutup tetingkap ini dan tekan Semak semula di MatLex Hub.'));
+handle('codex:install', async () => {
+  /* Codex CLI dipasang dengan npm: perlukan Node.js LTS (Hub sendiri tidak memerlukannya) */
+  if (!(await require('./src/util').which('npm'))) { shell.openExternal('https://nodejs.org/en/download'); throw new Error('Pasang Node.js LTS dahulu (pelayar dibuka), kemudian tutup dan buka semula MatLex Hub dan tekan Pasang ChatGPT sekali lagi.'); }
+  return openTerminal('Pasang ChatGPT Codex', 'npm install -g @openai/codex && echo. && echo Siap. Tutup tetingkap ini dan tekan Semak semula di MatLex Hub.');
+});
 handle('codex:login', () => openTerminal('Log masuk ChatGPT', 'codex login && echo. && echo Siap. Tutup tetingkap ini dan tekan Semak semula di MatLex Hub.'));
 handle('claude:login', () => openTerminal('Log masuk Claude', 'claude'));
 handle('skills:list', () => require('./src/skills').list(true).map(s => ({ name: s.name, description: s.description, source: s.source })));

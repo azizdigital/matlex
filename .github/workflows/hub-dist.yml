@@ -1,0 +1,64 @@
+name: Bina installer MatLex Hub (Windows)
+# Hasil: release "hub" (pautan tetap) -> MatLex-Hub-Setup.exe (installer) dan MatLex-Hub-Portable.exe.
+# Pemilik tak perlu Node.js/npm untuk Hub. (ChatGPT/Codex CLI masih dipasang dengan npm dari Panel › Otak AI.)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['hub/**', 'app/**', '.github/workflows/hub-dist.yml']
+permissions:
+  contents: write
+concurrency:
+  group: hub-dist
+  cancel-in-progress: false
+jobs:
+  dist:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hub/package-lock.json
+      - name: Versi
+        working-directory: hub
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "1.0.${{ github.run_number }}"
+      - name: Pasang
+        working-directory: hub
+        run: npm ci
+      - name: Bina installer & portable
+        working-directory: hub
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win nsis portable --x64 --publish never
+      - name: Namakan fail
+        shell: bash
+        working-directory: hub/dist
+        run: |
+          ls -la
+          cp MatLex-Hub-Setup-*.exe ../../MatLex-Hub-Setup.exe
+          cp MatLex-Hub-Portable-*.exe ../../MatLex-Hub-Portable.exe
+          ls -la ../../*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatLex-Hub
+          path: |
+            MatLex-Hub-Setup.exe
+            MatLex-Hub-Portable.exe
+      - name: Terbitkan ke release "hub"
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.0.${{ github.run_number }}"
+          NOTES="MatLex Hub $V untuk Windows 10/11 (x64). Muat turun MatLex-Hub-Setup.exe dan pasang (SmartScreen: More info › Run anyway). Portable: satu fail, terus jalan. Kemudian Panel › Otak AI › Pasang & Log masuk ChatGPT."
+          if ! gh release view hub -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create hub -R "$GITHUB_REPOSITORY" --title "MatLex Hub (Windows)" --latest=false --notes "$NOTES"
+          else
+            gh release edit hub -R "$GITHUB_REPOSITORY" --title "MatLex Hub $V (Windows)" --notes "$NOTES"
+          fi
+          gh release upload hub MatLex-Hub-Setup.exe MatLex-Hub-Portable.exe -R "$GITHUB_REPOSITORY" --clobber
