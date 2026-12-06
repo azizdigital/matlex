@@ -1,0 +1,58 @@
+name: Terbitkan suara offline (voices-v1)
+# Suara offline MatLex TIDAK dibungkus dalam APK. Workflow ini muat turun model yang sama dengan ujian suara
+# (scripts/tts/fetch-voices.sh) dan terbitkan setiap pek sebagai zip dalam release "voices-v1".
+# App memuat turun pek ini dari Settings › Suara offline (VoiceEngine.BASE_URL).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'wip/**']
+    paths: ['scripts/tts/fetch-voices.sh', '.github/workflows/voices.yml']
+permissions:
+  contents: write
+concurrency:
+  group: voices-release
+  cancel-in-progress: false
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Model suara
+        run: scripts/tts/fetch-voices.sh /tmp/voices
+      - name: Zip setiap pek
+        shell: bash
+        run: |
+          mkdir -p out
+          cd /tmp/voices
+          for p in ms en_male en_female; do
+            test -s "$p/model.onnx" && test -s "$p/tokens.txt"
+            zip -q -r "$GITHUB_WORKSPACE/out/voice-$p.zip" "$p"
+          done
+          test -d espeak-ng-data
+          zip -q -r "$GITHUB_WORKSPACE/out/voice-espeak.zip" espeak-ng-data
+          cd "$GITHUB_WORKSPACE/out"
+          for z in *.zip; do unzip -tq "$z"; done
+          ls -la
+          {
+            echo '{'
+            first=1
+            for z in *.zip; do
+              k=${z#voice-}; k=${k%.zip}
+              [ $first = 1 ] || echo ','
+              first=0
+              printf '"%s": {"bytes": %s, "sha256": "%s"}' "$k" "$(stat -c %s "$z")" "$(sha256sum "$z" | cut -d' ' -f1)"
+            done
+            echo '}'
+          } > voices.json
+          cat voices.json
+      - name: Terbitkan ke release voices-v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if ! gh release view voices-v1 -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create voices-v1 -R "$GITHUB_REPOSITORY" --title "Suara offline MatLex (v1)" --latest=false \
+              --notes "Pek suara offline untuk app MatLex (dimuat turun dalam app: Settings › Suara offline). BM: Meta MMS zlm (CC-BY-NC 4.0). English British: Piper alan / jenny_dioco. Data sebutan: espeak-ng (GPL-3.0)."
+          fi
+          gh release upload voices-v1 out/*.zip out/voices.json -R "$GITHUB_REPOSITORY" --clobber

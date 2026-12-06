@@ -45,6 +45,10 @@ class TtsHelper {
     void setBusy(boolean busy) { voice.setPaused(busy); if (busy) voice.stop(); }
 
     boolean offlineAvailable() { return voice.available(); }
+    String voiceStatus() { return voice.status(); }
+    void voiceDownload(String packs) { voice.download(packs); }
+    void voiceCancel() { voice.cancelDownload(); }
+    void voiceDelete(String pack) { voice.delete(pack); }
 
     void speak(int id, String text, String lang, float rate, float pitch) {
         if ("matlex".equals(engine) && voice.available()) {

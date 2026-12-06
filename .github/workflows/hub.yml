@@ -2,7 +2,7 @@ name: Uji Hub PC MatLex
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'wip/**']
     paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js', '.github/workflows/hub.yml']
   pull_request:
     paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js']

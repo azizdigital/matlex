@@ -128,10 +128,19 @@
     'PC tak bersambung: rakaman disimpan dalam phone dan dihantar kemudian': 'PC not connected: the recording is kept on the phone and sent later', 'Rakam sahaja · transkrip bila PC bersambung': 'Recording only · transcript when the PC connects',
     'Transkrip oleh Whisper di PC': 'Transcript by Whisper on the PC', 'Transkrip: Whisper di PC': 'Transcript: Whisper on the PC',
     'Untuk tahu masalah pada mic atau bunyi. Buat ikut turutan. Keputusan juga masuk log diagnostik.': 'To find out whether the problem is the mic or the sound. Do them in order. Results also go into the diagnostic log.',
+    /* --- MatLex: suara offline dimuat turun dalam app --- */
+    'Suara offline': 'Offline voice', 'Suara MatLex tanpa internet (BM + English British). Dimuat turun sekali dalam app, bukan dalam APK.': 'MatLex voice without internet (Malay + British English). Downloaded once inside the app, not bundled in the APK.',
+    'Suara English': 'English voice', 'Lelaki (Alan)': 'Male (Alan)', 'Perempuan (Jenny)': 'Female (Jenny)', 'Muat turun suara offline': 'Download offline voice', 'Padam suara offline': 'Delete offline voice',
+    'Memuat turun': 'Downloading', 'Menyusun fail suara…': 'Unpacking voice files…', 'Muat turun suara gagal:': 'Voice download failed:', 'Suara offline sedia ✓': 'Offline voice ready ✓',
+    'Padam suara offline dari phone? MatLex guna suara Google.': 'Delete the offline voice from the phone? MatLex will use the Google voice.', 'Perlu internet (WiFi) untuk muat turun': 'Internet (WiFi) needed to download',
+    'Ruang storan phone tak cukup (perlu ~400 MB kosong)': 'Not enough phone storage (about 400 MB free needed)', 'Belum dimuat turun. Perlu WiFi, lebih kurang 250 MB.': 'Not downloaded yet. Needs WiFi, about 250 MB.',
+    'Ada dalam phone:': 'On this phone:', 'BM': 'Malay', 'English lelaki': 'English male', 'English perempuan': 'English female', 'data sebutan English': 'English pronunciation data',
+    'Muat turun suara offline dulu (bahagian Suara offline di bawah)': 'Download the offline voice first (Offline voice section below)',
   };
 
   /* corak untuk teks yang ada nilai di dalamnya: [regex BM, ganti English] */
   const P = [
+    [/^(ChatGPT|Claude) dimatikan di MatLex Hub\.$/, '$1 is turned off in MatLex Hub.'],
     [/^(ChatGPT|Claude|AI) belum log masuk di PC\. Buka MatLex Hub di PC dan ikut langkah log masuk\.$/, '$1 is not signed in on the PC. Open MatLex Hub on the PC and follow the sign-in steps.'],
     [/^(ChatGPT|Claude|AI) belum dipasang di PC\. Buka MatLex Hub di PC untuk pasang\.$/, '$1 is not installed on the PC. Open MatLex Hub on the PC to install it.'],
     [/^(ChatGPT|Claude|AI) lambat sangat menjawab\. Cuba lagi\?$/, '$1 is taking too long to answer. Try again?'],

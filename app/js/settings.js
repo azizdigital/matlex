@@ -41,6 +41,11 @@
       ${isApk ? f.sel('audioRoute', 'Earbud Bluetooth', [['auto', 'Auto: mic + suara di earbud bila bersambung'], ['off', 'Matikan (ikut Android)']]) : ''}
       ${isApk ? f.sw('earbudTap', 'Tap earbud = panggil / hentikan MatLex') : ''}
       ${isApk ? `<p class="note" id="earbudNote">${earbudNote()}</p>` : ''}
+      ${isApk && L.native.voiceStatus ? `<h3>Suara offline</h3>
+        <p class="note">Suara MatLex tanpa internet (BM + English British). Dimuat turun sekali dalam app, bukan dalam APK.</p>
+        ${f.sel('offlineEnVoice', 'Suara English', [['en_male', 'Lelaki (Alan)'], ['en_female', 'Perempuan (Jenny)']])}
+        <p class="note" id="voiceDlNote">${voiceNote()}</p>
+        <div class="row-inline">${f.btn('btnVoiceDl', 'Muat turun suara offline')}${f.btn('btnVoiceCancel', 'Batal')}${f.btn('btnVoiceDel', 'Padam suara offline')}</div>` : ''}
       ${f.sel('lang', 'Bahasa dengar', [['ms-MY', 'Bahasa Melayu'], ['en-US', 'English']])}
       ${f.num('rate', 'Kelajuan cakap (0.7 – 1.5)')}
       ${f.num('pitch', 'Nada suara (0.6 – 2)')}
@@ -89,7 +94,8 @@
   function apply(k) {
     if (['look', 'lookByTime', 'eyeColor', 'botName'].includes(k)) L.ui.applyLook();   // botName: label, placeholder & tajuk
     if (k === 'uiLang') { L.i18n.set(L.S.uiLang); render(); }
-    if (k === 'voiceEngine') L.persona.sync();
+    if (k === 'voiceEngine' || k === 'offlineEnVoice') L.persona.sync();
+    if (k === 'voiceEngine' && L.S.voiceEngine === 'matlex' && !L.persona.offlineReady()) L.ui.toast('Muat turun suara offline dulu (bahagian Suara offline di bawah)');
     if (k === 'aiEngine') L.emit('aiEngine', L.S.aiEngine);
     if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.S.prayerZoneManual = false; L.save(); L.weather.load(true); L.prayer.load(); }
     if (k === 'prayerZone') L.prayer.load();
@@ -106,6 +112,28 @@
     return L.t('Sudah diajar') + `: ${c.found}/${c.of} ` + L.t('dikesan') + ` · ${new Date(c.at).toLocaleDateString()}`;
   }
   L.on('wakeCal', () => { const n = document.getElementById('wakeCalNote'); if (n) n.textContent = wakeNote(); const s = document.querySelector('[data-k="wakeSens"]'); if (s) s.value = L.S.wakeSens; });
+  /* ---------- suara offline: muat turun dalam app ---------- */
+  const PACK_NAME = { ms: 'BM', en_male: 'English lelaki', en_female: 'English perempuan', espeak: 'data sebutan English' };
+  let dl = null;   // {pack, pct, got, total} semasa muat turun
+  function voiceInfo() { try { return JSON.parse(L.native.voiceStatus() || '{}'); } catch (e) { return {}; } }
+  const mb = n => Math.round((n || 0) / 1048576) + ' MB';
+  function voiceNote() {
+    const s = voiceInfo();
+    if (dl) return dl.pack === 'extract' ? L.t('Menyusun fail suara…') : `${L.t('Memuat turun')} ${L.t(PACK_NAME[dl.pack] || dl.pack)}: ${dl.pct >= 0 ? dl.pct + '%' : mb(dl.got)}${dl.total ? ' / ' + mb(dl.total) : ''}`;
+    const have = ['ms', 'en_male', 'en_female'].filter(k => s[k] && (k === 'ms' || s.espeak));
+    if (!have.length) return L.t('Belum dimuat turun. Perlu WiFi, lebih kurang 250 MB.');
+    return L.t('Ada dalam phone:') + ' ' + have.map(k => L.t(PACK_NAME[k])).join(', ') + ` · ${mb(s.bytes)}`;
+  }
+  const setVoiceNote = () => { const n = document.getElementById('voiceDlNote'); if (n) n.textContent = voiceNote(); };
+  window.MatLexNative.onVoiceDl = (type, pack, a, got, total) => {
+    if (type === 'progress') dl = { pack, pct: a, got, total };
+    else if (type === 'extract') dl = { pack: 'extract' };
+    else if (type === 'packdone') dl = null;
+    else if (type === 'done') { dl = null; L.ui.toast('Suara offline sedia ✓'); if (L.S.voiceEngine !== 'matlex') { L.S.voiceEngine = 'matlex'; L.save(); L.persona.sync(); } if (!$('settingsBody').closest('[hidden]')) render(); }
+    else if (type === 'error' || type === 'cancelled') { dl = null; L.ui.toast(type === 'cancelled' ? 'Dibatalkan' : L.t('Muat turun suara gagal:') + ' ' + (a || '')); L.diag && L.diag.mark('suara offline: ' + type, pack + ' ' + (a || '')); }
+    setVoiceNote();
+  };
+
   function earbudNote() {
     const s = (L.earbud && L.earbud.info) || {};
     if (s.perm === false) return L.t('Benarkan "Peranti berdekatan" untuk MatLex di setting Android.');
@@ -135,6 +163,17 @@
     if (id === 'btnPair') { const d = await L.camera.scanQR(); if (!d) return; const o = L.link.parsePair(d); if (!o) { L.ui.toast('QR ini bukan QR MatLex Hub'); return; } L.link.pair(o); L.ui.toast('Menyambung ke ' + (o.n || 'PC') + '…'); setTimeout(render, 3000); }
     if (id === 'btnUnpair' && await L.ui.confirm('Putuskan pairing dengan PC?')) { L.link.unpair(); render(); }
     if (id === 'btnTtsSettings') L.native.openSettings('tts');
+    if (id === 'btnVoiceDl') {
+      if (!L.online()) { L.ui.toast('Perlu internet (WiFi) untuk muat turun'); return; }
+      const s = voiceInfo(); if (s.free && s.free < 400 * 1048576) { L.ui.toast('Ruang storan phone tak cukup (perlu ~400 MB kosong)'); return; }
+      const en = L.S.offlineEnVoice === 'en_female' ? 'en_female' : 'en_male';
+      dl = { pack: 'ms', pct: 0 }; setVoiceNote(); L.native.voiceDownload(['ms', 'espeak', en].join(','));
+    }
+    if (id === 'btnVoiceCancel') L.native.voiceCancel();
+    if (id === 'btnVoiceDel' && await L.ui.confirm('Padam suara offline dari phone? MatLex guna suara Google.')) {
+      ['ms', 'en_male', 'en_female', 'espeak'].forEach(p => L.native.voiceDelete(p));
+      L.S.voiceEngine = 'google'; L.save(); L.persona.sync(); render();
+    }
     if (id === 'btnDiagShow') { const o = L.$('diagOut'); o.hidden = false; o.textContent = L.diag.lines(30).join('\n') || L.t('(kosong)'); }
     if (id === 'btnDiagCopy' || id === 'btnDiagPrev') {
       const txt = L.diag.report(id === 'btnDiagPrev');

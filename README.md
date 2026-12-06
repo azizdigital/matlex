@@ -2,176 +2,130 @@
 
 <img src="app/icons/icon-192.png" width="96" alt="Logo MatLex">
 
-**MATLEX** — *Logical Engine for Knowledge, Intelligence & Reasoning*, sempena Hang Lekir. Direka oleh **Aziz Mohamad**.
+**MATLEX** — *Modular Adaptive Thinking, Learning & Execution*. Direka oleh **Aziz Mohamad**.
 
-MatLex ialah robot teman di phone Android lama: mata animasi, berbual dalam BM dan English, waktu solat, peringatan, kamera "ini apa?", terjemah, stream deck, dan banyak lagi. **MatLex Hub** di PC Windows memberi kuasa tambahan: kawal PC, Claude Code (pelan Claude Pro awak), transkrip mesyuarat offline dan emel.
+MatLex ialah robot teman di phone Android: mata menyala seperti logo, berbual dalam BM dan English, waktu solat dan kiblat, peringatan, kamera "ini apa?", stream deck dan rakam mesyuarat. Otaknya ialah **ChatGPT** (lalai) atau **Claude**, kedua-duanya berjalan di PC melalui **MatLex Hub** dengan akaun langganan awak sendiri. Tiada kunci API.
 
 ```
-Phone (APK MatLex)  ──wss + sijil dipin──►  MatLex Hub (PC Windows, Electron)
-  mata, suara, Gemini Live                   kawalan PC, stream deck, OBS
-  solat, peringatan, kamera                  Claude Code + MCP, Whisper, Gmail
-  terjemah offline (ML Kit)                  kerja berjadual, mod fokus
+Phone (APK MatLex, ~36 MB)     ──wss + sijil dipin──►   MatLex Hub (PC Windows, Electron)
+  mata, wake word "MatLex"                               ChatGPT (Codex CLI, akaun ChatGPT)
+  dengar: Google; suara: Google / offline               Claude (Claude Code, pelan Pro)
+  solat, kiblat, alarm, bank 250 jawapan offline         kawalan PC, stream deck, OBS, Gmail
+  rakam mesyuarat (simpan, hantar bila PC ada)           Whisper (transkrip) + minit mesyuarat
 ```
 
-Phone tetap berfungsi sepenuhnya tanpa PC. Hub hanya menambah ciri.
+**PC tutup = mod offline:** jam, timer, alarm, peringatan, Pomodoro, waktu solat, kiblat, ingatan dan 250 jawapan offline. Soalan lain dijawab "PC belum bersambung".
+
+MatLex boleh dipasang **di sebelah Lekir** (pakej `my.matlex.app`, port Hub 8797/8798, hotkey Ctrl+Alt+M / Ctrl+Alt+J).
 
 ---
 
-## 0. Sekali sahaja: kunci tandatangan APK (kata laluan sendiri)
+## 0. Sekali sahaja: kunci tandatangan APK
 
-1. GitHub repo › **Settings › Secrets and variables › Actions › New repository secret**. Nama: `MATLEX_SIGN_PASS`. Nilai: kata laluan pilihan awak (minimum 6 aksara; 8-10 aksara pun boleh).
-2. Tab **Actions › Jana kunci tandatangan APK › Run workflow**, taip `YA`.
-3. GitHub jana kunci baharu dengan kata laluan awak dan terus bina APK semula. Tunggu "Bina APK MatLex" siap (±5 minit).
+MatLex guna **kunci yang sama dengan Lekir** (`android/signing/matlex.jks.enc` = salinan `lekir.jks.enc`, alias `lekir`).
 
-Buat ini **sebelum** pasang APK kali pertama. Simpan kata laluan itu baik-baik; awak tak perlu menaipnya lagi kecuali mahu tukar kunci.
+1. GitHub repo matlex › **Settings › Secrets and variables › Actions › New repository secret**.
+2. Name: `MATLEX_SIGN_PASS`. Secret: **kata laluan tandatangan yang sama dengan Lekir** (`LEKIR_SIGN_PASS`).
+3. Tab **Actions › Bina APK MatLex › Run workflow** (atau push apa-apa ke `main`). APK bertandatangan terbit di Releases.
 
-## 1. Pasang MatLex di phone (Huawei P30 atau Android 8+)
+> Jangan jalankan workflow *Jana kunci tandatangan APK* kecuali mahu kunci baharu: APK dengan kunci lain tidak boleh dipasang atas versi lama.
+
+## 1. Pasang MatLex di phone (Android 8+, arm64, contoh Huawei P30)
 
 1. Di phone, buka **https://github.com/azizdigital/matlex/releases/latest** dan muat turun **MatLex.apk**.
-2. Buka fail itu. Bila ditanya, benarkan *Pasang app tidak diketahui* untuk pelayar/Files.
-3. Buka MatLex. Ikut 7 langkah persediaan (nama, gaya mata, kunci AI, bandar, pair PC, kebenaran).
-4. **Huawei P30:** Settings › Battery › App launch › MatLex › *Manage manually* dan hidupkan ketiga-tiga suis. Tanpa ini, EMUI akan mematikan MatLex dan alarm.
-5. Suara: pasang **Speech Services by Google** dan **Google** dari Play Store / AppGallery, kemudian Settings › Bahasa & input › Text-to-speech › pilih Google. Muat turun suara Bahasa Melayu atau Indonesia.
-
-> Mahu MatLex jadi skrin utama phone (mod kiosk)? Settings MatLex › Android › *Jadikan MatLex skrin utama*.
-
-### Kunci AI (percuma)
-
-| Kunci | Dari mana | Untuk |
-|---|---|---|
-| Gemini (wajib) | https://aistudio.google.com/apikey | Mod Live (perbualan suara), vision, terjemah |
-| Groq (pilihan) | https://console.groq.com/keys | Otak sandaran bila Gemini sibuk |
-| Claude API (pilihan) | https://console.anthropic.com | Hanya jika tiada Hub PC. Dengan Hub, MatLex guna Claude Code pelan Pro awak |
-
-Masukkan kunci di MatLex › Settings › Otak AI, atau sekali sahaja di Hub PC (Hub akan kongsi ke phone yang dipair). **Jangan kongsi kunci dengan sesiapa.**
-
----
+2. Buka fail itu. Benarkan *Pasang app tidak diketahui* untuk pelayar/Files bila ditanya.
+3. Buka MatLex dan ikut langkah persediaan (bahasa, nama, rupa mata, bandar, pair PC, kebenaran).
+4. **Huawei P30:** Settings › Battery › App launch › MatLex › *Manage manually*, hidupkan ketiga-tiga suis. Tanpa ini EMUI mematikan MatLex dan alarm.
+5. **Dengar:** perlu *Speech Services by Google* / app Google (pengecam suara Android).
+6. **Wake word:** sebut "MatLex". Enjin offline dalam APK. Jika kurang dengar: Settings › **Ajar sebutan "MatLex"** (1 minit).
+7. **Suara offline (pilihan):** Settings › *Suara offline* › **Muat turun suara offline** (~250 MB, guna WiFi). Selepas itu MatLex bercakap BM + English tanpa internet. Tanpa ini, MatLex guna suara Google.
 
 ## 2. Pasang MatLex Hub di PC Windows
 
-Perlu: Windows 10/11, [Node.js LTS](https://nodejs.org) (versi 20 atau lebih baharu).
+Perlu: Windows 10/11, [Node.js LTS](https://nodejs.org) 20 atau lebih baharu.
 
-1. Muat turun repo ini: butang hijau **Code › Download ZIP**, kemudian extract (contoh ke `Documents\matlex`).
-2. Buka folder `hub` dan klik dua kali **`Mula MatLex Hub.cmd`**. Kali pertama ia akan memasang (beberapa minit).
-3. Panel MatLex Hub akan terbuka dan ikon MatLex muncul di tray (sebelah jam).
+1. Muat turun repo: **Code › Download ZIP**, extract (contoh `Documents\matlex`).
+2. Buka folder `hub`, klik dua kali **`Mula MatLex Hub.cmd`**. Kali pertama ia memasang (beberapa minit).
+3. Panel MatLex Hub terbuka dan ikon MatLex muncul di tray.
 
-Atau melalui terminal:
+Atau terminal: `cd matlex\hub`, `npm install`, `npm start`. Installer/portable: `npm run dist` → `hub\dist\MatLex-Hub-Setup-<versi>.exe` dan `MatLex-Hub-Portable-<versi>.exe` (SmartScreen › More info › Run anyway). Mod pendrive: folder `MatLexHub-data` di sebelah exe portable (wajib BitLocker To Go).
 
-```powershell
-cd matlex\hub
-npm install
-npm start
-```
+### Otak AI: ChatGPT (utama)
 
-### Installer / portable sendiri (`npm run dist`, pilihan)
+Panel Hub › **Otak AI**:
 
-Daripada jalankan dari folder kod setiap kali, awak boleh bina MatLex Hub jadi aplikasi Windows biasa. Perlu Node.js (sama seperti di atas). Dalam PowerShell:
+1. **Pasang ChatGPT (Codex)**: tetingkap hitam jalankan `npm install -g @openai/codex`.
+2. **Log masuk ChatGPT**: pelayar terbuka, pilih *Sign in with ChatGPT*, log masuk dengan akaun ChatGPT awak (Free atau Go). Kata laluan hanya dalam pelayar.
+3. **Semak semula** → *log masuk ✓*. Cuba di kotak *Cuba tanya ChatGPT*.
 
-```
-cd C:\MatLex\matlex-main\hub
-npm install
-npm run dist
-```
+ChatGPT dijalankan dengan `codex exec` dalam folder kosong, sandbox baca-sahaja (tidak ubah fail PC), carian web live (boleh dimatikan).
 
-Kali pertama ia muat turun Electron dan alat pembungkus (~150 MB, 3–10 minit). Hasilnya dalam `hub\dist`:
+### Claude (bila diminta)
 
-- `MatLex-Hub-Setup-<versi>.exe`: installer (Start Menu, Uninstall, buka laju).
-- `MatLex-Hub-Portable-<versi>.exe`: satu fail, klik terus jalan (buka lebih lambat ~5–10 s).
+1. PowerShell: `irm https://claude.ai/install.ps1 | iex`, kemudian **Log masuk Claude** (atau taip `claude`) dengan akaun Claude Pro.
+2. **Sambungkan Claude Code dengan MatLex** (MCP + notifikasi bila kerja siap).
 
-Windows SmartScreen mungkin tulis *Unknown publisher* (fail tidak ditandatangan): **More info › Run anyway**. Tetapan, token pair dan model whisper kekal dalam `%APPDATA%\MatLexHub`, jadi tak perlu pair semula.
+Di phone:
+- **"MatLex, guna Claude, terangkan …"** → soalan itu sahaja ke Claude.
+- **"guna Claude"** sahaja → soalan seterusnya ke Claude.
+- **"tukar ke Claude"** → semua soalan ke Claude sehingga **"tukar ke ChatGPT"**.
 
-**Mod data pendrive (portable sahaja):** buat folder **`MatLexHub-data`** di sebelah `MatLex-Hub-Portable-<versi>.exe` dalam pendrive. Hub akan simpan SEMUA data di situ: `MatLexHub-data\hub` (tetapan, kunci AI, kata laluan Gmail, token, sijil, model whisper) dan `MatLexHub-data\Dokumen` (mesyuarat, minit, gambar skrin). Untuk bawa data sedia ada: tutup Hub, salin isi `%APPDATA%\MatLexHub` ke `MatLexHub-data\hub` dan isi `Documents\MatLex` ke `MatLexHub-data\Dokumen`.
-
-> ⚠️ Pendrive ini akan mengandungi kunci dan rakaman mesyuarat. **Wajib** hidupkan BitLocker To Go (klik kanan pemacu › Turn on BitLocker). Claude Code perlu dipasang dan log masuk pada setiap PC yang digunakan; sambungan Claude Code dengan MatLex (MCP) perlukan Node.js pada PC itu dan didaftar semula secara automatik bila huruf pemacu pendrive berubah.
+Skill Claude awak boleh digunakan bila Claude menjawab (Panel › Otak AI › Skill Claude).
 
 ### Pair phone dengan PC
 
-MatLex Hub hanya menerima phone melalui rangkaian yang awak percaya:
-
-| Cara | Bila guna | Langkah |
+| Cara | Bila | Langkah |
 |---|---|---|
-| **Hotspot PC** | Kafe, tempat awam (paling selamat) | Windows Settings › Network & internet › Mobile hotspot › On. Sambungkan phone ke hotspot itu |
+| **Hotspot PC** | Kafe / tempat awam (paling selamat) | Windows Settings › Network & internet › Mobile hotspot › On. Sambung phone ke hotspot |
 | **WiFi rumah** | Di rumah | Panel Hub › Tetapan › *Tambah WiFi semasa* |
-| **Kabel USB** | Tiada WiFi | Hidupkan USB debugging, kemudian `adb reverse tcp:8787 tcp:8787` |
+| **Kabel USB** | Tiada WiFi | USB debugging, kemudian `adb reverse tcp:8797 tcp:8797` |
 
-Kemudian: Panel Hub › **Pair phone** › di phone: MatLex › Settings › Hub PC › **Pair dengan PC (imbas QR)**.
+Kemudian Panel Hub › **Pair phone** › di phone: MatLex › Settings › Hub PC › **Pair dengan PC (imbas QR)**. Sambungan TLS, phone semak cap jari sijil dari QR.
 
-Sambungan disulitkan (TLS) dan phone menyemak cap jari sijil hub dari QR, jadi PC lain di WiFi yang sama tidak boleh menyamar jadi hub. Boleh pair banyak phone/tablet; ingatan dikongsi antara semuanya.
+### Mesyuarat
 
-### Claude Code (pelan Claude Pro)
+Phone merakam. **Whisper di Hub PC** buat transkrip (Panel › Mesyuarat › *Pasang / muat turun model*, sekali). Jika PC tiada semasa mesyuarat, rakaman disimpan dalam phone dan dihantar bila PC bersambung; audio di phone dipadam hanya selepas PC sahkan rakaman lengkap. Minit mesyuarat ditulis oleh ChatGPT (atau Claude, pilih di Panel › Otak AI). Hasil di `Documents\MatLex\Mesyuarat`.
 
-1. Buka PowerShell dan pasang Claude Code: `irm https://claude.ai/install.ps1 | iex` (panduan penuh: https://code.claude.com/docs/en/setup).
-2. Buka tetingkap PowerShell baharu, taip `claude` dan log masuk dengan akaun Claude Pro.
-3. Panel Hub › Claude Code › **Sambungkan Claude Code dengan MatLex**.
+### Emel, OBS, stream deck, kerja berjadual
 
-Selepas itu:
-- Soalan susah dari MatLex dijawab oleh Claude (Settings MatLex › Otak AI › *Soalan susah guna Claude melalui pelan Pro*).
-- "MatLex, ubah app OceanWATCH, tukar warna tajuk jadi biru" → Claude Code ubah salinan di PC, MatLex bacakan ringkasan, dan **hanya push ke GitHub bila awak kata Ya**. Perlu [Git](https://git-scm.com) yang sudah log masuk GitHub.
-- MatLex boleh guna **skill Claude** awak (skill akaun claude.ai yang Claude Code salin ke PC, skill dalam `~/.claude/skills`, dan skill plugin Claude Code). Senarai dan suis ada di Panel Hub › Claude Code.
-- Dalam Claude Code, Claude boleh guna `matlex_say`, `matlex_alert`, `matlex_remind`, `matlex_emotion`, `matlex_status`, dan MatLex akan beritahu awak bila Claude Code siap kerja.
-
-Pelan Claude Pro untuk kegunaan peribadi. Jangan kongsi Hub dengan orang lain.
-
-### Mesyuarat (transkrip offline)
-
-**100% offline di phone (tanpa PC, tanpa WiFi):** MatLex › Tetapan › *Transkrip mesyuarat offline* › pilih `base` › **Muat turun model ini** (sekali, ~142 MB, guna WiFi). Kemudian di bilik mesyuarat: "MatLex, mula rakam mesyuarat". Transkrip keluar semasa mesyuarat (setiap ~30 s), dan selepas "berhenti rakam" MatLex *kemas* semula seluruh rakaman supaya lebih tepat. Bila phone bersambung semula ke Hub, audio + transkrip dihantar ke PC, minit dibuat, dan barulah audio di phone dipadam.
-
-**Dengan PC:** Panel Hub › Mesyuarat › **Pasang / muat turun model** (sekali, model `small` 466 MB). Jika phone bersambung ke Hub semasa mula rakam, audio dihantar terus ke PC dan ditranskrip oleh whisper.cpp di PC. Jika sambungan putus di tengah mesyuarat, rakaman diteruskan dalam phone dan dihantar penuh kemudian (tiada rakaman terbelah).
-
-Hasil di `Documents\MatLex\Mesyuarat` (.txt, .srt, .wav). Butang *Buat minit* menulis minit mesyuarat dengan Claude/Gemini (perlu PC/internet).
-
-Transkrip dalam phone perlukan phone 64-bit (arm64) dengan ARMv8.2 (fp16 + dotprod) — Huawei P30 (Kirin 980) ada. Phone lain akan tetap merakam dan menghantar ke PC untuk ditranskrip.
-
-### Emel, OBS, stream deck
-
-- **Gmail:** buat [kata laluan app](https://myaccount.google.com/apppasswords) (perlu 2-Step Verification), isi di Panel Hub › Tetapan. MatLex sentiasa tunjuk draf dan minta "Ya" sebelum hantar.
-- **OBS:** OBS › Tools › WebSocket Server Settings › Enable. Isi kata laluan di Tetapan Hub.
-- **Stream deck:** Panel Hub › Stream deck. Setiap butang boleh dipanggil dengan suara: "MatLex, mute mic".
+- **Gmail:** [kata laluan app](https://myaccount.google.com/apppasswords), isi di Panel › Tetapan. MatLex tunjuk draf dan minta "Ya" sebelum hantar.
+- **OBS:** Tools › WebSocket Server Settings › Enable; kata laluan di Tetapan Hub.
+- **Stream deck:** Panel › Stream deck. Setiap butang boleh dipanggil dengan suara.
+- **Kerja berjadual:** "setiap pagi hari bekerja pukul 8, ringkaskan berita teknologi" (ChatGPT atau Claude).
+- **Ubah app GitHub:** "MatLex, ubah app Dashboard Cuaca, tambah butang refresh" → AI ubah salinan di PC, MatLex bacakan ringkasan, push **hanya bila awak kata Ya**.
 
 ---
 
 ## 3. Apa yang MatLex boleh buat
 
-- Skrin boot HUD "MATLEX OS" (±5 saat, bunyi boot) dengan logo, maksud MATLEX, versi dan *Designed by Aziz Mohamad*. Lepas boot: "Assalamualaikum Aziz. MATLEX is online. All systems operational." (juga bila cakap "MatLex, activate"). Cakap "MatLex, reboot your memory" untuk pertunjukan depan kawan (tiada data dipadam).
-- UI dalam Bahasa Melayu atau English (Settings › Bahasa / Language; panel Hub: butang BM/EN).
-- 250 soal jawab offline (sembang & emosi, pengetahuan am & Malaysia, cara guna MatLex) dijawab terus tanpa internet. Dicuba dulu sebelum AI dalam mod biasa dan bila menaip; dalam Mod Live, Gemini menjawab terus.
-- Berbual dengan suara (Gemini Live, 8 suara lelaki/perempuan; asal: Charon), faham BM + English bercampur. Mod klasik (STT → AI → TTS) sebagai sandaran.
-- Suara offline dalam APK (tanpa internet, tanpa Google): Bahasa Melayu (Meta MMS) dan English British lelaki/perempuan (Piper), melalui sherpa-onnx. Nombor, masa dan RM dibaca sebagai perkataan BM. Enjin Google kekal sebagai sandaran.
-- Persona asli: **MatLex** (asal), **British** (lelaki, tenang & formal) dan **Taktikal** (perempuan, tegas & cekap), dengan nama pilihan sendiri. Persona mengubah gaya jawapan, suara Mod Live dan suara offline. Ini gaya ciptaan sendiri, bukan tiruan suara pelakon atau watak filem.
-- Tiga gaya mata: Minimal, HUD, Pixel. Boleh tukar ikut masa.
-- Waktu solat JAKIM ikut zon, azan, peringatan sebelum waktu, briefing pagi, cuaca.
-- Peringatan, alarm, timer dan Pomodoro dengan suara (berbunyi walaupun skrin tutup).
-- "Ini apa?" — kamera + AI. Isyarat tangan: 👍 ya dan 👎 tak (semasa MatLex bertanya), ✋ panggil MatLex / hentikan cakap atau alarm, 🤟 sayang.
-- Ingatan tempatan. Fakta "rahsia" tidak pernah dihantar ke AI.
-- Terjemah BM / English / Mandarin / Tamil / Arab, termasuk offline (ML Kit) dan suara.
-- Buka app GitHub awak, mainkan audio dari app Wirid.
-- Kawal PC: volume, mic, muzik, kunci, tangkap skrin, buka app/laman, taip teks.
-- Mod fokus: MatLex tegur bila awak buka YouTube semasa Pomodoro.
-- Kerja berjadual: "setiap pagi hari bekerja pukul 8, ringkaskan berita teknologi".
+- Skrin boot "MATLEX OS" dengan logo, versi dan *Designed by Aziz Mohamad*.
+- Mata **MatLex** (bilah menyala seperti logo, lalai) atau Minimal / HUD / Pixel, 18 ekspresi, mata ikut muka, isyarat tangan.
+- UI Bahasa Melayu atau English.
+- 250 soal jawab offline (sembang, pengetahuan am & Malaysia, cara guna MatLex).
+- Waktu solat JAKIM ikut zon (kiraan dalam phone), azan, kompas kiblat, cuaca, briefing pagi.
+- Peringatan, alarm, timer, Pomodoro (berbunyi walaupun skrin tutup).
+- "Ini apa?": kamera belakang + ChatGPT/Claude.
+- Earbud Bluetooth: mic + suara di earbud, tap earbud = panggil MatLex.
+- Ingatan dikongsi antara phone. Fakta "rahsia" tidak pernah dihantar ke AI.
+- Kawal PC, mod fokus, OBS, emel, kerja berjadual.
+- "MatLex, reboot your memory" untuk pertunjukan (tiada data dipadam).
 
 ## 4. Keselamatan
 
-- Hub hanya terima phone dari hotspot PC, USB, atau WiFi yang awak tanda dipercayai. Di WiFi kafe, hub tidak terima sambungan.
-- Setiap phone perlukan token dari QR. *Tukar token* di panel memutuskan semua phone serta-merta.
-- Tindakan berisiko (tutup PC, emel, push ke GitHub) perlu pengesahan. *Tutup PC* dan *restart* dimatikan secara asal.
-- Kunci API di PC disulitkan dengan Windows DPAPI.
+- Hub hanya terima phone dari hotspot PC, USB, atau WiFi dipercayai. Setiap phone perlukan token dari QR.
+- Tiada kunci API. ChatGPT dan Claude log masuk di PC melalui pelayar/terminal rasmi mereka.
+- Tindakan berisiko (tutup PC, emel, push GitHub) perlu pengesahan. Tutup PC/restart dimatikan secara asal.
+- Kata laluan Gmail/OBS di PC disulitkan dengan Windows DPAPI.
 
-## 5. Kredit & lesen komponen
-
-- **sherpa-onnx** v1.13.8 (k2-fsa, Apache-2.0): enjin suara offline. Kelas Java dalam `android/app/src/main/java/com/k2fsa/` ialah salinan antara muka Kotlinnya.
-- **Meta MMS-TTS** Bahasa Melayu (`zlm`, CC-BY-NC-4.0): suara BM offline. **Bukan komersial sahaja** — sesuai untuk kegunaan peribadi; jangan jual atau edar APK ini secara komersial. Model ONNX dari willwade/mms-tts-multilingual-models-onnx.
-- **Piper** (rhasspy) `en_GB-alan-medium` dan `en_GB-jenny_dioco-medium`: suara English British. Semak kad model setiap suara di huggingface.co/rhasspy/piper-voices sebelum sebarang kegunaan selain peribadi.
-- **whisper.cpp** v1.9.5 (MIT): transkrip mesyuarat offline. Model `ggml-base` (MIT, OpenAI Whisper).
-
-## 6. Struktur repo
+## 5. Struktur repo
 
 | Folder | Isi |
 |---|---|
-| `app/` | MatLex (HTML/JS): muka, suara, otak, alat. Dikongsi oleh APK dan muka desktop |
-| `android/` | Projek APK (WebView + jambatan native: STT/TTS, alarm, ML Kit, soket berpin) |
-| `hub/` | MatLex Hub (Electron): pelayan, kawalan PC, Claude Code, Whisper, panel |
+| `app/` | MatLex (HTML/JS): muka, suara, otak, alat. Dikongsi oleh APK dan muka desktop Hub |
+| `android/` | APK (WebView + jambatan native: STT/TTS, wake word sherpa-onnx, alarm, earbud, soket berpin, muat turun suara) |
+| `hub/` | MatLex Hub (Electron): pelayan, ChatGPT (Codex), Claude Code, Whisper, kawalan PC, panel |
 | `docs/` | [Protokol](docs/PROTOCOL.md), [masalah biasa](docs/TROUBLESHOOTING.md) |
 
-APK dibina automatik oleh GitHub Actions setiap kali `app/` atau `android/` berubah.
+CI: `android.yml` (APK, terbit di Releases dari `main`), `voices.yml` (pek suara offline, release `voices-v1`), `kws-test.yml`, `tts-test.yml`, `hub.yml`, `whisper-windows.yml` (whisper.cpp untuk Hub, release `whisper-win`).
 
-Lihat [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) jika ada masalah, dan [THIRD_PARTY.md](THIRD_PARTY.md) untuk lesen komponen luar.
+Lesen komponen luar: [THIRD_PARTY.md](THIRD_PARTY.md).

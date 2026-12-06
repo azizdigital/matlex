@@ -113,6 +113,11 @@ public class Bridge {
     @JavascriptInterface public void stopSpeaking() { main.post(tts::stop); }
     @JavascriptInterface public void setVoice(String engine, String enVoice) { tts.setVoice(engine, enVoice); }
     @JavascriptInterface public boolean offlineVoice() { return tts.offlineAvailable(); }
+    /* suara offline dimuat turun dalam app (bukan dalam APK) */
+    @JavascriptInterface public String voiceStatus() { return tts.voiceStatus(); }
+    @JavascriptInterface public void voiceDownload(String packs) { tts.voiceDownload(packs); }
+    @JavascriptInterface public void voiceCancel() { tts.voiceCancel(); }
+    @JavascriptInterface public void voiceDelete(String pack) { tts.voiceDelete(pack); }
     /** Mod Live aktif: hentikan suara offline dan jeda pemuatan model supaya CPU untuk audio Live */
     @JavascriptInterface public void voiceBusy(boolean busy) { tts.setBusy(busy); }
 

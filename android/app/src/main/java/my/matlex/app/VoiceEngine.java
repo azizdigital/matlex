@@ -1,6 +1,5 @@
 package my.matlex.app;
 
-import android.content.res.AssetManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -12,10 +11,17 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,14 +33,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Suara offline MatLex dalam APK (sherpa-onnx): "ms" = Bahasa Melayu (Meta MMS), "en_male" / "en_female" = Inggeris British (Piper).
- * Model dibaca terus dari assets/voices; data sebutan espeak-ng disalin sekali ke storan app.
+ * Suara offline MatLex (sherpa-onnx): "ms" = Bahasa Melayu (Meta MMS), "en_male" / "en_female" = Inggeris British (Piper).
+ * Model TIDAK dibungkus dalam APK: dimuat turun sekali dalam app (Settings › Suara offline) dari GitHub Releases
+ * azizdigital/matlex (tag voices-v1) ke storan app (files/voices). Pek "espeak" = data sebutan untuk suara English.
  */
 class VoiceEngine {
     private static final String TAG = "MatLexVoice";
-    private static final String DATA_VER = "1";
+    static final String BASE_URL = "https://github.com/azizdigital/matlex/releases/download/voices-v1/";
+    static final String[] PACKS = { "ms", "en_male", "en_female", "espeak" };
     private final MainActivity act;
-    private final AssetManager am;
+    private final File base;
+    private final OkHttpClient http = new OkHttpClient.Builder().connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS).readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build();
+    private volatile boolean downloading, cancelDl;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();          // bercakap
     private final ExecutorService loader = Executors.newSingleThreadExecutor(r -> {      // muat model: keutamaan rendah
         Thread t = new Thread(() -> { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run(); }, "matlex-voice-load");
@@ -49,25 +59,101 @@ class VoiceEngine {
     private volatile boolean stop;
     private AudioTrack track;
     private int trackRate, trackUsage;
-    private Boolean present;
-    private String espeakDir;
     private volatile boolean dead = false;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable preloadLater = () -> { preload("ms"); preload(wantEn); };
 
     VoiceEngine(MainActivity act) {
-        this.act = act; this.am = act.getAssets();
-        /* Jangan bebankan phone masa app baru dibuka (splash, ucapan, Mod Live): muat model di latar 20 s kemudian.
+        this.act = act; this.base = new File(act.getFilesDir(), "voices");
+        /* Jangan bebankan phone masa app baru dibuka (splash, ucapan): muat model di latar 20 s kemudian.
            Sebelum model sedia, MatLex guna suara Google supaya tiada kelewatan. */
         if (available()) main.postDelayed(preloadLater, 20000);
     }
 
-    boolean available() {
-        if (present == null) {
-            try { String[] l = am.list("voices"); present = l != null && l.length >= 3; } catch (Exception e) { present = false; }
-        }
-        return present;
+    /** pek dimuat turun lengkap (penanda .ok ditulis selepas semua fail diekstrak) */
+    boolean has(String pack) { return new File(base, pack + ".ok").exists(); }
+    /** suara boleh digunakan: model ada, dan untuk English data espeak juga ada */
+    boolean usable(String key) { return has(key) && (key.equals("ms") || has("espeak")); }
+    boolean available() { return usable("ms") || usable("en_male") || usable("en_female"); }
+
+    String status() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            for (String p : PACKS) o.put(p, has(p));
+            o.put("downloading", downloading);
+            o.put("bytes", du(base));
+            o.put("free", act.getFilesDir().getUsableSpace());
+            return o.toString();
+        } catch (Exception e) { return "{}"; }
     }
+    private static long du(File f) { if (f == null || !f.exists()) return 0; if (f.isFile()) return f.length(); long n = 0; File[] l = f.listFiles(); if (l != null) for (File c : l) n += du(c); return n; }
+
+    /** muat turun pek (contoh "ms,en_male,espeak") satu-satu; kemajuan ke JS: onVoiceDl(jenis, pek, nilai) */
+    void download(String packsCsv) {
+        if (downloading) return;
+        downloading = true; cancelDl = false;
+        new Thread(() -> {
+            String cur = "";
+            try {
+                for (String raw : packsCsv.split(",")) {
+                    String p = raw.trim(); cur = p;
+                    if (p.isEmpty() || has(p) || !java.util.Arrays.asList(PACKS).contains(p)) continue;
+                    fetchPack(p);
+                    act.callJs("onVoiceDl", "packdone", p, 100);
+                }
+                act.callJs("onVoiceDl", "done", "", 100);
+                main.post(() -> { preload("ms"); preload(wantEn); });
+            } catch (Throwable e) {
+                Log.w(TAG, "muat turun suara " + cur + ": " + e);
+                act.callJs("onVoiceDl", cancelDl ? "cancelled" : "error", cur, String.valueOf(e.getMessage()));
+            } finally { downloading = false; }
+        }, "matlex-voice-dl").start();
+    }
+    void cancelDownload() { cancelDl = true; }
+
+    private void fetchPack(String p) throws Exception {
+        base.mkdirs();
+        File zip = new File(base, p + ".zip.part");
+        Request req = new Request.Builder().url(BASE_URL + "voice-" + p + ".zip").header("User-Agent", "MatLex").build();
+        try (Response res = http.newCall(req).execute()) {
+            if (!res.isSuccessful() || res.body() == null) throw new IllegalStateException("HTTP " + res.code());
+            long total = res.body().contentLength(), got = 0; int last = -1;
+            try (InputStream in = res.body().byteStream(); OutputStream out = new FileOutputStream(zip)) {
+                byte[] b = new byte[64 * 1024]; int n;
+                while ((n = in.read(b)) > 0) {
+                    if (cancelDl) throw new InterruptedException("dibatalkan");
+                    out.write(b, 0, n); got += n;
+                    int pct = total > 0 ? (int) (got * 100 / total) : -1;
+                    if (pct != last) { last = pct; act.callJs("onVoiceDl", "progress", p, pct, got, total); }
+                }
+            }
+            if (total > 0 && got < total) throw new IllegalStateException("muat turun tidak lengkap");
+        }
+        act.callJs("onVoiceDl", "extract", p, 0);
+        File canon = base.getCanonicalFile();
+        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry e; byte[] b = new byte[64 * 1024];
+            while ((e = z.getNextEntry()) != null) {
+                File f = new File(base, e.getName()).getCanonicalFile();
+                if (!f.getPath().startsWith(canon.getPath() + File.separator)) throw new SecurityException("laluan zip tidak sah");
+                if (e.isDirectory()) { f.mkdirs(); continue; }
+                f.getParentFile().mkdirs();
+                try (OutputStream out = new FileOutputStream(f)) { int n; while ((n = z.read(b)) > 0) out.write(b, 0, n); }
+            }
+        } finally { zip.delete(); }
+        try (OutputStream o = new FileOutputStream(new File(base, p + ".ok"))) { o.write("1".getBytes("UTF-8")); }
+    }
+
+    /** padam pek dari phone */
+    void delete(String p) {
+        if (!java.util.Arrays.asList(PACKS).contains(p)) return;
+        OfflineTts t = loaded.remove(p);
+        if (t != null) try { worker.submit(t::release); } catch (Exception ignored) {}
+        if (p.equals("espeak")) for (String k : new String[] { "en_male", "en_female" }) { OfflineTts u = loaded.remove(k); if (u != null) try { worker.submit(u::release); } catch (Exception ignored) {} }
+        new File(base, p + ".ok").delete();
+        rm(new File(base, p.equals("espeak") ? "espeak-ng-data" : p));
+    }
+    private static void rm(File f) { File[] l = f.listFiles(); if (l != null) for (File c : l) rm(c); f.delete(); }
 
     /** Mod Live aktif = jeda pemuatan model (CPU untuk audio Live). */
     void setPaused(boolean p) { paused = p; }
@@ -76,7 +162,7 @@ class VoiceEngine {
 
     /** muat model di latar (sekali); tunggu jika Mod Live aktif */
     void preload(String key) {
-        if (dead || !available() || loaded.containsKey(key) || !queued.add(key)) return;
+        if (dead || !usable(key) || loaded.containsKey(key) || !queued.add(key)) return;
         /* activity mungkin sudah dimusnahkan (dibuka semula): executor ditutup → jangan ranapkan app */
         try { loader.submit(() -> {
             try {
@@ -92,7 +178,7 @@ class VoiceEngine {
     void speak(int id, String text, String lang, float rate, String enVoice, Runnable fallback) {
         boolean ms0 = lang == null || lang.startsWith("ms") || lang.startsWith("id");
         String key0 = ms0 ? "ms" : ("en_female".equals(enVoice) ? "en_female" : "en_male");
-        if (!loaded.containsKey(key0)) {   // model belum sedia: jangan tunggu, guna Google sekarang dan muat di latar
+        if (!loaded.containsKey(key0)) {   // model belum sedia/belum dimuat turun: guna Google sekarang dan muat di latar
             stop(); preload(key0); if (fallback != null) act.runOnUiThread(fallback); return;
         }
         if (dead) { if (fallback != null) act.runOnUiThread(fallback); return; }
@@ -147,24 +233,24 @@ class VoiceEngine {
         OfflineTts t = loaded.get(key);
         if (t != null) return t;
         OfflineTtsConfig c = new OfflineTtsConfig();
-        c.model.vits.model = "voices/" + key + "/model.onnx";
-        c.model.vits.tokens = "voices/" + key + "/tokens.txt";
-        if (!key.equals("ms")) c.model.vits.dataDir = prepareEspeak();
+        c.model.vits.model = new File(base, key + "/model.onnx").getAbsolutePath();
+        c.model.vits.tokens = new File(base, key + "/tokens.txt").getAbsolutePath();
+        if (!key.equals("ms")) c.model.vits.dataDir = new File(base, "espeak-ng-data").getAbsolutePath();
         c.model.numThreads = 2;   // 2 teras besar Kirin 980; selebihnya untuk UI & audio
         c.maxNumSentences = 1;
         long t0 = System.currentTimeMillis();
-        t = new OfflineTts(am, c);
+        t = new OfflineTts(null, c);   // null = baca fail dari storan (bukan assets)
         if (dead) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }   // activity dimusnahkan semasa memuat
         Log.i(TAG, "model " + key + " dimuat dalam " + (System.currentTimeMillis() - t0) + " ms");
-        if (key.equals("ms")) msChars = readTokens("voices/ms/tokens.txt");
+        if (key.equals("ms")) msChars = readTokens(new File(base, "ms/tokens.txt"));
         loaded.put(key, t);
         act.callJs("onTts", "ready", key);
         return t;
     }
 
-    private Set<Character> readTokens(String path) {
+    private Set<Character> readTokens(File path) {
         Set<Character> s = new HashSet<>();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(am.open(path), "UTF-8"))) {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(path), "UTF-8"))) {
             String line;
             while ((line = r.readLine()) != null) {
                 if (line.isEmpty()) continue;
@@ -175,38 +261,6 @@ class VoiceEngine {
         } catch (Exception e) { return null; }
         s.add(' ');
         return s;
-    }
-
-    private synchronized String prepareEspeak() {
-        if (espeakDir != null) return espeakDir;
-        File dir = new File(act.getFilesDir(), "voices/espeak-ng-data");
-        File mark = new File(act.getFilesDir(), "voices/espeak.ver");
-        try {
-            String ver = DATA_VER + "-" + act.getPackageManager().getPackageInfo(act.getPackageName(), 0).getLongVersionCode();
-            boolean ok = mark.exists() && ver.equals(new String(java.nio.file.Files.readAllBytes(mark.toPath()), "UTF-8"));
-            if (!ok) {
-                long t0 = System.currentTimeMillis();
-                copyAssetDir("voices/espeak-ng-data", dir);
-                try (OutputStream o = new FileOutputStream(mark)) { o.write(ver.getBytes("UTF-8")); }
-                Log.i(TAG, "espeak-ng-data disalin dalam " + (System.currentTimeMillis() - t0) + " ms");
-            }
-        } catch (Exception e) { Log.w(TAG, "salin espeak-ng-data: " + e); }
-        espeakDir = dir.getAbsolutePath();
-        return espeakDir;
-    }
-
-    private void copyAssetDir(String from, File to) throws Exception {
-        String[] list = am.list(from);
-        if (list == null || list.length == 0) {   // fail
-            to.getParentFile().mkdirs();
-            try (InputStream in = am.open(from); OutputStream out = new FileOutputStream(to)) {
-                byte[] b = new byte[64 * 1024]; int n;
-                while ((n = in.read(b)) > 0) out.write(b, 0, n);
-            }
-            return;
-        }
-        to.mkdirs();
-        for (String f : list) copyAssetDir(from + "/" + f, new File(to, f));
     }
 
     private int play(float[] samples, int rate) {

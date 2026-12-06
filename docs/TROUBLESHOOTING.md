@@ -6,9 +6,13 @@
 
 **Bunyi "tit" setiap kali MatLex mula dengar.** MatLex senyapkan bunyi itu secara automatik dalam mod wake word. Jika masih ada, Google app › Settings › Voice › matikan bunyi.
 
-**Mod Live: "kunci salah" / "kuota habis".** Semak kunci Gemini di aistudio.google.com. Kuota percuma ada had harian; MatLex akan guna mod klasik sementara.
+**"PC belum bersambung" untuk setiap soalan.** Otak MatLex (ChatGPT/Claude) di PC. Buka MatLex Hub dan pastikan phone dipair (Settings › Hub PC). Tanpa PC, MatLex masih jawab jam, alarm, solat, kiblat dan 250 soalan offline.
 
-**Suara MatLex pelik / bahasa Inggeris.** Pasang Speech Services by Google dan muat turun suara Melayu atau Indonesia. Settings › Suara & Mod Live › pilih suara.
+**"ChatGPT belum log masuk di PC" / "Had ChatGPT dah habis".** Panel Hub › Otak AI › Log masuk ChatGPT, kemudian Semak semula. Plan Free/Go ada had penggunaan: sebut "guna Claude, ..." untuk satu soalan atau "tukar ke Claude".
+
+**Suara MatLex pelik / bahasa Inggeris.** Pasang Speech Services by Google dan muat turun suara Melayu atau Indonesia, atau Settings › Suara offline › Muat turun suara offline (BM + English, ~250 MB).
+
+**Muat turun suara offline gagal.** Perlu internet ke github.com dan ~400 MB ruang kosong. Tekan Muat turun sekali lagi; pek yang sudah siap tidak dimuat turun semula.
 
 **Alarm tak berbunyi bila skrin tutup.** Benarkan *Alarms & reminders* untuk MatLex (Android 12+) dan matikan pengoptimuman bateri.
 
@@ -24,23 +28,23 @@
 
 **"Sijil PC tak sepadan".** Sijil hub dijana semula atau phone dipair dengan PC lain. Imbas QR semula.
 
-**Port 8787 sedang digunakan.** MatLex Hub mungkin sudah berjalan (lihat tray). Atau ubah `port` dalam `%APPDATA%\MatLexHub\config.json`.
+**Port 8797 sedang digunakan.** MatLex Hub mungkin sudah berjalan (lihat tray). Atau ubah `port` dalam `%APPDATA%\MatLexHub\config.json`.
 
-**USB.** Pasang [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), hidupkan USB debugging, kemudian `adb reverse tcp:8787 tcp:8787`. Ulang setiap kali kabel dicabut.
+**USB.** Pasang [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), hidupkan USB debugging, kemudian `adb reverse tcp:8797 tcp:8797`. Ulang setiap kali kabel dicabut.
 
 ## Hub PC
 
 **Kawalan PC tak jalan.** PowerShell mungkin disekat oleh antivirus. Panel › Log akan tunjuk ralat `[agent]`. Hub guna `powershell.exe -ExecutionPolicy Bypass` untuk skripnya sahaja.
 
-**Claude Code "belum log masuk".** Buka PowerShell, taip `claude`, log masuk dengan akaun Claude Pro, kemudian Panel › Claude Code › Semak semula.
+**ChatGPT tak jawab / "Codex belum dipasang".** Pasang Node.js LTS, kemudian Panel › Otak AI › Pasang ChatGPT (Codex) dan Log masuk ChatGPT. Uji di *Cuba tanya ChatGPT*. Jika `codex` tidak dijumpai selepas pasang, tutup dan buka semula MatLex Hub (PATH baharu).
+
+**Claude Code "belum log masuk".** Panel › Otak AI › Log masuk Claude (atau PowerShell: `claude`), log masuk dengan akaun Claude Pro, kemudian Semak semula.
 
 **Push ke GitHub gagal.** Pasang Git for Windows (termasuk Git Credential Manager), kemudian dalam PowerShell: `git config --global user.name "Nama"`, `git config --global user.email "emel@contoh.com"`, dan cuba `git push` sekali di mana-mana repo untuk log masuk.
 
 **Whisper perlahan.** Tukar model ke `base` atau `tiny` di Panel › Mesyuarat. Transkrip tetap disimpan walaupun lambat; ia akan siap selepas mesyuarat tamat.
 
-**Transkrip di phone lambat atau phone panas.** Di MatLex › Tetapan › Transkrip mesyuarat offline, tukar ke `tiny`, atau matikan *Kemas transkrip selepas mesyuarat*. Audio tetap dirakam dan boleh ditranskrip di PC kemudian.
 
-**"Cip phone ini tidak menyokong transkrip offline".** Phone bukan arm64 atau tiada ARMv8.2 fp16/dotprod. MatLex tetap merakam; transkrip dibuat di PC bila bersambung.
 
 **Mesyuarat tidak dihantar ke PC.** Pastikan phone bersambung ke Hub (ikon hijau). Senarai di skrin Mesyuarat menunjukkan *Menunggu PC* / *Menghantar ke PC %* / *Disimpan di PC ✓*. Jika sambungan putus semasa menghantar, ia bermula semula secara automatik. Audio di phone hanya dipadam selepas PC sahkan fail disimpan.
 
