@@ -10,7 +10,7 @@
 
 **"ChatGPT belum log masuk di PC" / "Had ChatGPT dah habis".** Panel Hub › Otak AI › Log masuk ChatGPT, kemudian Semak semula. Plan Free/Go ada had penggunaan: sebut "guna Claude, ..." untuk satu soalan atau "tukar ke Claude".
 
-**Suara MatLex pelik / bahasa Inggeris.** Pasang Speech Services by Google dan muat turun suara Melayu atau Indonesia, atau Settings › Suara offline › Muat turun suara offline (BM + English, ~250 MB).
+**Suara MatLex pelik / bahasa Inggeris.** Pasang Speech Services by Google dan muat turun suara Melayu atau Indonesia, atau Settings › Suara offline › Muat turun suara offline (BM + English, ~170 MB).
 
 **Muat turun suara offline gagal.** Perlu internet ke github.com dan ~400 MB ruang kosong. Tekan Muat turun sekali lagi; pek yang sudah siap tidak dimuat turun semula.
 

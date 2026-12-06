@@ -133,7 +133,7 @@
     'Suara English': 'English voice', 'Lelaki (Alan)': 'Male (Alan)', 'Perempuan (Jenny)': 'Female (Jenny)', 'Muat turun suara offline': 'Download offline voice', 'Padam suara offline': 'Delete offline voice',
     'Memuat turun': 'Downloading', 'Menyusun fail suara…': 'Unpacking voice files…', 'Muat turun suara gagal:': 'Voice download failed:', 'Suara offline sedia ✓': 'Offline voice ready ✓',
     'Padam suara offline dari phone? MatLex guna suara Google.': 'Delete the offline voice from the phone? MatLex will use the Google voice.', 'Perlu internet (WiFi) untuk muat turun': 'Internet (WiFi) needed to download',
-    'Ruang storan phone tak cukup (perlu ~400 MB kosong)': 'Not enough phone storage (about 400 MB free needed)', 'Belum dimuat turun. Perlu WiFi, lebih kurang 250 MB.': 'Not downloaded yet. Needs WiFi, about 250 MB.',
+    'Ruang storan phone tak cukup (perlu ~400 MB kosong)': 'Not enough phone storage (about 400 MB free needed)', 'Belum dimuat turun. Perlu WiFi, lebih kurang 170 MB.': 'Not downloaded yet. Needs WiFi, about 170 MB.',
     'Ada dalam phone:': 'On this phone:', 'BM': 'Malay', 'English lelaki': 'English male', 'English perempuan': 'English female', 'data sebutan English': 'English pronunciation data',
     'Muat turun suara offline dulu (bahagian Suara offline di bawah)': 'Download the offline voice first (Offline voice section below)',
   };

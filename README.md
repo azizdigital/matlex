@@ -38,7 +38,7 @@ MatLex guna **kunci yang sama dengan Lekir** (`android/signing/matlex.jks.enc` =
 4. **Huawei P30:** Settings › Battery › App launch › MatLex › *Manage manually*, hidupkan ketiga-tiga suis. Tanpa ini EMUI mematikan MatLex dan alarm.
 5. **Dengar:** perlu *Speech Services by Google* / app Google (pengecam suara Android).
 6. **Wake word:** sebut "MatLex". Enjin offline dalam APK. Jika kurang dengar: Settings › **Ajar sebutan "MatLex"** (1 minit).
-7. **Suara offline (pilihan):** Settings › *Suara offline* › **Muat turun suara offline** (~250 MB, guna WiFi). Selepas itu MatLex bercakap BM + English tanpa internet. Tanpa ini, MatLex guna suara Google.
+7. **Suara offline (pilihan):** Settings › *Suara offline* › **Muat turun suara offline** (~170 MB, guna WiFi). Selepas itu MatLex bercakap BM + English tanpa internet. Tanpa ini, MatLex guna suara Google.
 
 ## 2. Pasang MatLex Hub di PC Windows
 

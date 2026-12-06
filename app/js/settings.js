@@ -121,7 +121,7 @@
     const s = voiceInfo();
     if (dl) return dl.pack === 'extract' ? L.t('Menyusun fail suara…') : `${L.t('Memuat turun')} ${L.t(PACK_NAME[dl.pack] || dl.pack)}: ${dl.pct >= 0 ? dl.pct + '%' : mb(dl.got)}${dl.total ? ' / ' + mb(dl.total) : ''}`;
     const have = ['ms', 'en_male', 'en_female'].filter(k => s[k] && (k === 'ms' || s.espeak));
-    if (!have.length) return L.t('Belum dimuat turun. Perlu WiFi, lebih kurang 250 MB.');
+    if (!have.length) return L.t('Belum dimuat turun. Perlu WiFi, lebih kurang 170 MB.');
     return L.t('Ada dalam phone:') + ' ' + have.map(k => L.t(PACK_NAME[k])).join(', ') + ` · ${mb(s.bytes)}`;
   }
   const setVoiceNote = () => { const n = document.getElementById('voiceDlNote'); if (n) n.textContent = voiceNote(); };
