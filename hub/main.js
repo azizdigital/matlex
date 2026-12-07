@@ -320,7 +320,8 @@ handle('codex:ask', q => codex.ask({ system: 'You are MatLex, a friendly Malaysi
 function openTerminal(title, command) {
   if (process.platform !== 'win32') throw new Error('Hanya untuk Windows. Jalankan sendiri: ' + command);
   const { spawn } = require('child_process');
-  spawn(process.env.ComSpec || 'cmd.exe', ['/c', 'start', '"' + title + '"', 'cmd', '/k', command], { detached: true, windowsHide: false, shell: false, windowsVerbatimArguments: true }).unref();
+  spawn(process.env.ComSpec || 'cmd.exe', ['/c', 'start', '"' + title + '"', 'cmd', '/k', '"' + command + '"'],   // petik: "&&" mesti dijalankan oleh cmd dalam tetingkap baharu
+    { detached: true, windowsHide: false, shell: false, windowsVerbatimArguments: true }).unref();
   return true;
 }
 handle('codex:install', async () => {

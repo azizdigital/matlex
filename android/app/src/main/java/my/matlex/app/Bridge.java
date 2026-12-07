@@ -152,7 +152,7 @@ public class Bridge {
     @JavascriptInterface public void linkSend(String msg) { link.send(msg); }
     @JavascriptInterface public void linkClose() { link.close(); }
 
-    /* ---------- HTTP tanpa sekatan CORS (Groq, DuckDuckGo) ---------- */
+    /* ---------- HTTP tanpa sekatan CORS (cuaca, DuckDuckGo) ---------- */
     @JavascriptInterface public void http(String id, String method, String url, String headersJson, String body) {
         io.execute(() -> {
             try {

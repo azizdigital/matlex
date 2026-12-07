@@ -323,7 +323,8 @@
     if (mode !== lastMode) { lastMode = mode; modeSince = now; return; }
     const age = now - modeSince, stuck = (why) => { L.diag && L.diag.mark('pengawal: tersangkut', `${mode} ${Math.round(age / 1000)} s · ${why}`); };
     if (mode === 'listen' && age > 35000 && !U.confirmOpen()) { stuck('pengecam tiada hasil'); try { L.native && L.native.resetSpeech && L.native.resetSpeech(); } catch (e) {} L.stt.stop(); mode = 'idle'; scheduleWake(); }
-    else if (mode === 'think' && age > 100000) { stuck('AI tiada jawapan'); busy = false; F.thinkingDots = false; L.busy && L.busy.clear('think'); mode = 'idle'; U.bubble(null, null, 1000); scheduleWake(); }
+    /* AI di Hub dibenarkan sehingga 320 s (carian web / skill): jangan potong lebih awal */
+    else if (mode === 'think' && age > 340000) { stuck('AI tiada jawapan'); busy = false; F.thinkingDots = false; L.busy && L.busy.clear('think'); mode = 'idle'; U.bubble(null, null, 1000); scheduleWake(); }
     else if (mode === 'talk' && age > 30000 && !L.tts.speaking) { stuck('suara sudah tamat'); mode = 'idle'; scheduleWake(); }
     else if (mode === 'talk' && age > 180000) { stuck('suara terlalu lama'); L.tts.stop(); mode = 'idle'; scheduleWake(); }
   }, 3000);

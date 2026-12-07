@@ -141,12 +141,14 @@ class VoiceEngine {
                 try (OutputStream out = new FileOutputStream(f)) { int n; while ((n = z.read(b)) > 0) out.write(b, 0, n); }
             }
         } finally { zip.delete(); }
+        if (cancelDl) throw new InterruptedException("dibatalkan");
         try (OutputStream o = new FileOutputStream(new File(base, p + ".ok"))) { o.write("1".getBytes("UTF-8")); }
     }
 
     /** padam pek dari phone */
     void delete(String p) {
         if (!java.util.Arrays.asList(PACKS).contains(p)) return;
+        if (downloading) { cancelDl = true; }   // muat turun yang sedang berjalan tidak akan menulis .ok selepas ini
         OfflineTts t = loaded.remove(p);
         if (t != null) try { worker.submit(t::release); } catch (Exception ignored) {}
         if (p.equals("espeak")) for (String k : new String[] { "en_male", "en_female" }) { OfflineTts u = loaded.remove(k); if (u != null) try { worker.submit(u::release); } catch (Exception ignored) {} }
@@ -243,6 +245,7 @@ class VoiceEngine {
         if (dead) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }   // activity dimusnahkan semasa memuat
         Log.i(TAG, "model " + key + " dimuat dalam " + (System.currentTimeMillis() - t0) + " ms");
         if (key.equals("ms")) msChars = readTokens(new File(base, "ms/tokens.txt"));
+        if (!usable(key)) { t.release(); return; }   // dipadam semasa dimuat
         loaded.put(key, t);
         act.callJs("onTts", "ready", key);
         return t;

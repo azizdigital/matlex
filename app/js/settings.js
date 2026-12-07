@@ -171,6 +171,7 @@
     }
     if (id === 'btnVoiceCancel') L.native.voiceCancel();
     if (id === 'btnVoiceDel' && await L.ui.confirm('Padam suara offline dari phone? MatLex guna suara Google.')) {
+      L.native.voiceCancel(); dl = null;
       ['ms', 'en_male', 'en_female', 'espeak'].forEach(p => L.native.voiceDelete(p));
       L.S.voiceEngine = 'google'; L.save(); L.persona.sync(); render();
     }

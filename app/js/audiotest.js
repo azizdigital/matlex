@@ -80,13 +80,13 @@
     try {
       const r = await record(); if (!r) return;
       const s = r.stats;
-      show(`<b>${esc(verdict(s))}</b><br>${T('Suara')} ${s.speechDb} dB · ${T('latar')} ${s.noiseDb} dB · SNR ${s.snr} dB · ${T('pecah')} ${s.clipPct}%<br>${T('Mic')}: ${esc(r.info.label)} · ${r.info.rate} Hz · ${T('bunyi keluar')}: ${esc(r.info.route)}<br><i>${T('Sekarang main balik apa yang Gemini dengar (16 kHz)…')}</i>`);
+      show(`<b>${esc(verdict(s))}</b><br>${T('Suara')} ${s.speechDb} dB · ${T('latar')} ${s.noiseDb} dB · SNR ${s.snr} dB · ${T('pecah')} ${s.clipPct}%<br>${T('Mic')}: ${esc(r.info.label)} · ${r.info.rate} Hz · ${T('bunyi keluar')}: ${esc(r.info.route)}<br><i>${T('Sekarang main balik versi 16 kHz (apa yang dihantar ke PC untuk transkrip)…')}</i>`);
       /* main versi 16 kHz (apa yang dihantar untuk transkrip); stream mic masih terbuka supaya bunyi ikut laluan yang sama */
       const ac = L.sound.unlock(), b = ac.createBuffer(1, r.pcm16k.length, 16000), f = b.getChannelData(0);
       for (let i = 0; i < f.length; i++) f[i] = r.pcm16k[i] / 32768;
       const node = ac.createBufferSource(); node.buffer = b; node.connect(ac.destination); node.start();
       await L.sleep(b.duration * 1000 + 300);
-      show(`<b>${esc(verdict(s))}</b><br>${T('Suara')} ${s.speechDb} dB · ${T('latar')} ${s.noiseDb} dB · SNR ${s.snr} dB · ${T('pecah')} ${s.clipPct}%<br>${T('Mic')}: ${esc(r.info.label)} · ${r.info.rate} Hz · ${T('bunyi keluar')}: ${esc(r.info.route)}<br>${T('Rakaman tadi jelas? Kalau pelik/berdesir, masalah pada mic. Kalau jelas, tekan "Uji apa Gemini dengar".')}`);
+      show(`<b>${esc(verdict(s))}</b><br>${T('Suara')} ${s.speechDb} dB · ${T('latar')} ${s.noiseDb} dB · SNR ${s.snr} dB · ${T('pecah')} ${s.clipPct}%<br>${T('Mic')}: ${esc(r.info.label)} · ${r.info.rate} Hz · ${T('bunyi keluar')}: ${esc(r.info.route)}<br>${T('Rakaman tadi jelas? Kalau pelik/berdesir, masalah pada mic. Kalau jelas, tekan "Uji Google dengar".')}`);
     } finally { if (last && last.stream) { last.stream.getTracks().forEach(t => t.stop()); last.stream = null; } running = false; if (L.native && L.native.audioRouteRefresh) try { L.native.audioRouteRefresh(); } catch (e) {} }
   }
 
