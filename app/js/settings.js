@@ -62,6 +62,8 @@
         const groups = [...new Set(Z.map(z => z[1]))].map(n => `<optgroup label="${L.esc(n)}">${Z.filter(z => z[1] === n).map(z => `<option value="${z[0]}" ${cur === z[0] ? 'selected' : ''}>${z[0]} · ${L.esc(z[2])}</option>`).join('')}</optgroup>`).join('');
         return `<div class="field"><label for="s-prayerZonePick">Zon JAKIM</label><select id="s-prayerZonePick" data-k="prayerZonePick"><option value="" ${cur ? '' : 'selected'}>Automatik ikut bandar${!cur && L.S.prayerZone ? ' (' + L.S.prayerZone + ')' : ''}</option>${groups}</select><small>MatLex guna waktu solat dalam phone (tanpa internet). Untuk data rasmi JAKIM sebulan, cakap \"MatLex, kemas kini waktu solat JAKIM\".</small></div>`; })()}
       ${f.num('prayerBefore', 'Peringatan sebelum waktu (minit, 0 = tiada)', '', 0, 60, 1)}
+      ${f.sw('prayerCard', 'Sentiasa tunjuk waktu solat di skrin jam')}
+      <small class="note">Bila dimatikan: sebut "tunjuk waktu solat" atau buka Menu › Jam & solat (dipapar 30 saat).</small>
       ${f.sw('azan', 'Mainkan azan bila masuk waktu')}
       <div class="row-inline"><label class="pill-btn ghost" style="display:flex;align-items:center">Pilih fail azan<input type="file" accept="audio/*" id="azanFile" hidden></label><label class="pill-btn ghost" style="display:flex;align-items:center">Fail azan Subuh<input type="file" accept="audio/*" id="azanSubuhFile" hidden></label></div>
       <small class="note">Guna rakaman azan yang awak ada hak untuk guna. Tanpa fail, MatLex bunyikan loceng lembut.</small>
@@ -99,6 +101,7 @@
     if (k === 'aiEngine') L.emit('aiEngine', L.S.aiEngine);
     if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.S.prayerZoneManual = false; L.save(); L.weather.load(true); L.prayer.load(); }
     if (k === 'prayerZone') L.prayer.load();
+    if (k === 'prayerCard') L.ui.syncPrayer();
     if (k === 'prayerZonePick') { const v = L.S.prayerZonePick; delete L.S.prayerZonePick; L.S.prayerZone = v; L.S.prayerZoneManual = !!v; L.save(); L.prayer.ready = false; L.prayer.load(); render(); }
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
     if (k === 'micMode' || k === 'botName') L.app.resumeListening('settings');

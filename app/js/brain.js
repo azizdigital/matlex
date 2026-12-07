@@ -176,6 +176,13 @@
     }
     if (/(pukul berapa|jam berapa|what time is it|what's the time)/.test(t)) return { text: `Sekarang pukul ${L.fmtTime12(new Date())}.`, emotion: 'happy' };
     if (/(hari ni hari apa|hari ini hari apa|tarikh hari ini|tarikh hari ni|what day is it|what'?s the date)/.test(t)) return { text: `Hari ini ${L.fmtDate(new Date())}.`, emotion: 'happy' };
+    /* kad waktu solat di skrin jam: disorok, papar bila diminta (30 s) */
+    if (/\b(sorok|sembunyi|tutup|hide|buang)\b.*\b(waktu solat|prayer times?)\b/.test(t)) { L.emit('hidePrayer'); return { text: 'Okay, waktu solat disorok.', emotion: 'happy' }; }
+    if (/\b(tunjuk|papar|paparkan|show|display|keluarkan|buka)\b.*\b(waktu solat|prayer times?)\b/.test(t)) {
+      L.emit('showPrayer');
+      if (!L.prayer.ready) return { text: 'Ini waktu solat. Data sedang dimuatkan.', emotion: 'happy' };
+      const n = L.prayer.next(); return { text: `Waktu solat hari ini: ${L.prayer.summary()}.${n ? ` Seterusnya ${n.name}, dalam ${L.fmtDur(n.at - Date.now())}.` : ''}`, emotion: 'happy' };
+    }
     if ((m = t.match(/(?:bila|pukul berapa)\s+(?:waktu\s+)?(subuh|zohor|zuhur|asar|maghrib|isyak|isya|jumaat)/)) || /waktu solat/.test(t)) {
       if (!L.prayer.ready) return null;
       if (!m) { const n = L.prayer.next(); return { text: `Waktu solat hari ini: ${L.prayer.summary()}.${n ? ` Seterusnya ${n.name}, dalam ${L.fmtDur(n.at - Date.now())}.` : ''}`, emotion: 'happy' }; }

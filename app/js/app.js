@@ -193,7 +193,7 @@
   const pendingInputs = [];
 
   /* ---------------- sentuhan ---------------- */
-  let pressTimer = 0, longPressed = false, taps = [], downX = 0, downY = 0;
+  let pressTimer = 0, longPressed = false, taps = [], downX = 0, downY = 0, lastTap = { at: 0, x: 0, y: 0 };
   const face = $('face');
   face.addEventListener('pointerdown', (e) => {
     if (!started) return; downX = e.clientX; downY = e.clientY; longPressed = false; clearTimeout(pressTimer);
@@ -205,6 +205,13 @@
     const wasSleep = sleeping, wasHud = F.hudMode; activity(); U.showControls(); $('menu').hidden = true;
     if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) { dy < 0 ? U.setHud(true) : U.setHud(false); lastActivity = dy < 0 ? Date.now() - L.S.idleSec * 1000 : Date.now(); return; }   /* leret atas = baru masuk idle, bukan idle lama (dulu terus malap/tidur) */
     if (Math.abs(dx) > 80) { U.show(dx < 0 ? 'deck' : 'apps'); return; }
+    /* ketik dua kali (mata atau skrin, termasuk skrin jam / tidur) = bangunkan MatLex dan terus dengar */
+    const tnow = performance.now(), dbl = tnow - lastTap.at < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 70;
+    lastTap = dbl ? { at: 0, x: 0, y: 0 } : { at: tnow, x: e.clientX, y: e.clientY };
+    if (dbl && mode === 'idle' && !busy) {
+      taps = []; if (F.hudMode) U.setHud(false);
+      L.sound.chirp('wake'); F.setEmotion('excited', 1500); followUp = false; startConversation(''); return;
+    }
     if (wasSleep) { L.sound.chirp('wake'); return; }
     if (wasHud) return;
     if (mode === 'talk') { L.tts.stop(); return; }

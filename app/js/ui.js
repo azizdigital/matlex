@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const L = window.L, $ = L.$;
-  let toastTimer = 0, bubbleTimer = 0, controlsTimer = 0, confirmTimer = 0, confirmResolve = null, alarmItem = null, screen = 'home', deckPage = 0, meetSel = null;
+  let toastTimer = 0, bubbleTimer = 0, controlsTimer = 0, confirmTimer = 0, confirmResolve = null, alarmItem = null, screen = 'home', deckPage = 0, meetSel = null, prayerTimer = 0;
 
   const U = L.ui = {
     screen: () => screen,
@@ -32,13 +32,13 @@
       if (L.S.eyeColor) document.body.style.setProperty('--eye', L.S.eyeColor); else document.body.style.removeProperty('--eye');
       /* tema CSS ikut gaya semasa (gaya ikut masa) */
     },
-    show(name) {
+    show(name, opts) {
       if (name === 'qibla') { $('menu').hidden = true; L.qibla.open(); return; }
       if (name === 'settings' && L.settingsUI) { L.settingsUI.render(); }
       ['deck', 'apps', 'meeting', 'memory', 'settings'].forEach(s => $('scr-' + s).classList.toggle('on', s === name));
       $('menu').hidden = true;
       screen = name;
-      if (name === 'clock') { U.setHud(true); screen = 'home'; }
+      if (name === 'clock') { U.setHud(true); screen = 'home'; if (opts && opts.prayer) U.showPrayer(); }
       if (name === 'home') U.setHud(false);
       if (name === 'deck') U.renderDeck();
       if (name === 'apps') U.renderApps();
@@ -46,7 +46,14 @@
       if (name === 'memory') U.renderMemory();
       L.emit('screen', screen);
     },
-    setHud(on) { L.face.hudMode = on; $('clockPanel').classList.toggle('on', on); if (on) U.renderClock(); },
+    setHud(on) { L.face.hudMode = on; $('clockPanel').classList.toggle('on', on); if (on) U.renderClock(); else if (!L.S.prayerCard) U.hidePrayer(); },
+    /* kad waktu solat: disorok secara lalai; "tunjuk waktu solat" / menu papar 30 s (atau sentiasa, ikut Settings) */
+    showPrayer(sec = 30) {
+      clearTimeout(prayerTimer); U.renderClock(); $('prayerCard').hidden = false; $('clockPanel').classList.remove('noprayer');
+      if (!L.S.prayerCard) prayerTimer = setTimeout(() => U.hidePrayer(), sec * 1000);
+    },
+    hidePrayer() { clearTimeout(prayerTimer); if (L.S.prayerCard) return; $('prayerCard').hidden = true; $('clockPanel').classList.add('noprayer'); },
+    syncPrayer() { if (L.S.prayerCard) { clearTimeout(prayerTimer); $('prayerCard').hidden = false; $('clockPanel').classList.remove('noprayer'); } else U.hidePrayer(); },
     hud: () => L.face.hudMode,
 
     /* ---- dialog Ya/Tak (juga dengan suara dan isyarat ibu jari) ---- */
@@ -182,7 +189,10 @@
   /* ---------- pendengar acara ---------- */
   document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => U.show('home')));
   $('qiblaClose').addEventListener('click', () => L.qibla.close());
-  $('menu').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) U.show(g.dataset.go); });
+  $('menu').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) U.show(g.dataset.go, { prayer: g.dataset.go === 'clock' }); });
+  L.on('showPrayer', () => U.show('clock', { prayer: true }));
+  L.on('hidePrayer', () => U.hidePrayer());
+  U.syncPrayer();
   $('deckTabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { deckPage = +t.dataset.i; U.renderDeck(); } });
   let holdTimer = 0, holdFired = false, holdX = 0, holdY = 0;
   /* jari bergerak (tatal) atau dibatalkan: jangan tekan butang "tahan" (tindakan berisiko) */

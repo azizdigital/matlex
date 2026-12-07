@@ -52,6 +52,10 @@ body[data-look="pixel"] .ctl { border: 3px solid var(--text); }
 /* panel jam */
 .panel-screen { position: fixed; inset: 0; display: none; padding: 20vh 26px 22px; gap: 24px; z-index: 2; transform: translate(var(--shift-x), var(--shift-y)); }
 .panel-screen.on { display: flex; }
+/* sentuhan melalui panel jam ke muka (ketik / leret / ketik dua kali); hanya kad & kotak boleh disentuh */
+.panel-screen { pointer-events: none; } .panel-screen .card, #pomoBox, #nextItems { pointer-events: auto; }
+/* kad solat disorok: jam di tengah */
+.panel-screen.noprayer { justify-content: center; } .panel-screen.noprayer .clock-main { flex: none; align-items: center; text-align: center; }
 .clock-main { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .clock-side { flex: 0 0 300px; align-self: flex-start; }
 #bigClock { font-family: var(--display); font-weight: 300; font-size: clamp(64px, 20vmin, 128px); line-height: 1; color: var(--eye); text-shadow: 0 0 22px color-mix(in srgb, var(--eye) 40%, transparent); }

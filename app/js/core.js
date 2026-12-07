@@ -40,6 +40,7 @@
     camera: true, gestures: true, mirror: false,
     city: 'Kuala Lumpur', lat: null, lon: null, cityLabel: '',
     prayerZone: '', prayerZoneManual: false, prayerBefore: 10, azan: true,
+    prayerCard: false,                     // kad waktu solat di skrin jam: false = sorok (papar bila diminta, 30 s)
     idleSec: 45, nightSleep: true, oledShift: true, dimIdle: true,
     brief: true,
     hub: { urls: [], fingerprint: '', token: '', name: '' },

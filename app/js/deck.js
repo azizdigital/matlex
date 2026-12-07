@@ -62,7 +62,7 @@
       case 'timer5': L.tasks.add('timer', { text: 'Timer 5 minit', inMinutes: 5 }); L.ui.toast('Timer 5 minit bermula'); return { ok: true };
       case 'meeting': L.ui.show('meeting'); return { ok: true };
       case 'apps': L.ui.show('apps'); return { ok: true };
-      case 'clock': L.ui.show('clock'); return { ok: true };
+      case 'clock': L.ui.show('clock', { prayer: true }); return { ok: true };
       case 'look': L.app.ask((L.S.botName || 'MatLex') + ', ini apa?', 'voice'); return { ok: true };
       case 'style': { const order = ['matlex', 'minimal', 'hud', 'pixel']; L.S.look = order[(order.indexOf(L.S.look) + 1) % order.length]; L.save(); L.ui.applyLook(); return { ok: true }; }
     }
