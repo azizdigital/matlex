@@ -6,13 +6,15 @@ android/local.properties
 app/vendor/mediapipe/
 hub/dist/
 hub/out/
+hub/config.json
+**/MatLexHub-data/
+/out/
+.claude/settings.local.json
 *.jks
 *.keystore
 .env
 .DS_Store
-android/app/src/main/cpp/whisper.cpp/
-android/app/.cxx/
 
-# suara offline (diambil oleh CI)
+# model wake word KWS dan pustaka native (diambil oleh CI)
 android/app/voices-assets/
 android/app/src/main/jniLibs/

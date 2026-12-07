@@ -25,7 +25,7 @@ import org.json.JSONObject;
  * Earbud / headset Bluetooth untuk MatLex.
  *
  * 1. Mic + suara di earbud: bila earbud bersambung (dan MatLex di depan), buka saluran suara Bluetooth (SCO,
- *    macam panggilan telefon). Pengecaman suara Google, Mod Live (WebView) dan suara MatLex semua guna earbud.
+ *    macam panggilan telefon). Pengecaman suara Google, rakaman WebView dan suara MatLex semua guna earbud.
  *    Suara MatLex (TtsHelper / VoiceEngine) ditukar ke USAGE_VOICE_COMMUNICATION supaya ikut saluran ini.
  * 2. Tap earbud = panggil MatLex: MediaSession terima butang main/jeda/hook dari earbud, hantar ke JS
  *    (MatLexNative.onEarbud). Hanya aktif bila MatLex di depan; bila ke belakang, butang kembali ke app muzik.
@@ -63,7 +63,7 @@ final class AudioRoute {
         instance = this;
         am.registerAudioDeviceCallback(devCb, h);
         IntentFilter f = new IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED);
-        if (Build.VERSION.SDK_INT >= 33) act.registerReceiver(scoRx, f, Context.RECEIVER_EXPORTED); else act.registerReceiver(scoRx, f);
+        if (Build.VERSION.SDK_INT >= 33) act.registerReceiver(scoRx, f, Context.RECEIVER_NOT_EXPORTED); else act.registerReceiver(scoRx, f);
         setupSession();
         h.postDelayed(tick, 4000);
     }
@@ -80,7 +80,7 @@ final class AudioRoute {
         claimButtons();
     }
     void setForeground(boolean on) { if (dead) return; fg = on; fails = 0; recentDrops = 0; apply(); claimButtons(); }
-    /** dipanggil bila Mod Live / rakaman tamat: WebView mungkin tutup saluran Bluetooth sendiri, jadi buka semula */
+    /** dipanggil bila rakaman (ujian suara / mesyuarat) tamat: WebView mungkin tutup saluran Bluetooth sendiri, jadi buka semula */
     void refresh() { fails = 0; h.postDelayed(this::apply, 600); }
 
     String status() {

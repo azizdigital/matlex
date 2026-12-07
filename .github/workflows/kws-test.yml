@@ -3,7 +3,7 @@ name: Ujian wake word offline
 on:
   workflow_dispatch:
   push:
-    paths: ['scripts/kws/**', '.github/workflows/kws-test.yml', 'android/app/src/main/java/com/k2fsa/**']
+    paths: ['scripts/kws/**', 'scripts/tts/fetch-voices.sh', '.github/workflows/kws-test.yml', 'android/app/src/main/java/com/k2fsa/**', 'android/app/src/main/java/my/matlex/app/WakeSpotter.java']
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,7 @@ jobs:
           scripts/tts/fetch-voices.sh /tmp/voices
           scripts/kws/fetch-kws.sh /tmp/kws
       - name: JNI sebenar
+        shell: bash   # -eo pipefail: kegagalan java tidak disembunyikan oleh grep
         run: |
           V=1.13.8
           curl -fsSL --retry 3 -o /tmp/jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$V/sherpa-onnx-v$V-linux-x64-jni.tar.bz2
@@ -26,5 +27,4 @@ jobs:
           LIB=$(dirname "$(find /tmp/jni -name 'libsherpa-onnx-jni.so' | head -1)")
           mkdir -p /tmp/cls
           javac -d /tmp/cls android/app/src/main/java/com/k2fsa/sherpa/onnx/*.java scripts/kws/HostKwsTest.java scripts/tts/stub/android/content/res/AssetManager.java
-          LD_LIBRARY_PATH=$LIB java -Djava.library.path=$LIB -cp /tmp/cls my.matlex.app.HostKwsTest /tmp/voices /tmp/kws 2>&1 | grep -v 'Config(' 
-          test "${PIPESTATUS[0]}" = 0
+          LD_LIBRARY_PATH=$LIB java -Djava.library.path=$LIB -cp /tmp/cls my.matlex.app.HostKwsTest /tmp/voices /tmp/kws 2>&1 | { grep -v 'Config(' || true; }

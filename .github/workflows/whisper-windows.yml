@@ -42,11 +42,13 @@ jobs:
           "Masa: $([math]::Round($t.TotalSeconds,1)) s"; $txt
           if (-not ($txt -match 'country')) { throw "transkrip tidak dijangka" }
       - name: Terbitkan ke release whisper-win
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path out\* -DestinationPath whisper-bin-x64.zip -Force
           gh release view whisper-win -R $env:GITHUB_REPOSITORY 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create whisper-win -R $env:GITHUB_REPOSITORY --title "whisper.cpp untuk MatLex Hub (Windows)" --notes "whisper.cpp $env:WHISPER_TAG (MIT) dibina untuk MatLex Hub. Dimuat turun automatik oleh Panel > Mesyuarat > Pasang." --latest=false }
+          if ($LASTEXITCODE -ne 0) { gh release create whisper-win -R $env:GITHUB_REPOSITORY --title "whisper.cpp untuk MatLex Hub (Windows)" --notes "whisper.cpp $env:WHISPER_TAG (MIT) dibina untuk MatLex Hub. Dimuat turun automatik oleh Panel > Mesyuarat > Pasang. Perlu CPU dengan AVX2 (kebanyakan PC sejak 2013)." --target $env:GITHUB_SHA --prerelease }
+          gh release edit whisper-win -R $env:GITHUB_REPOSITORY --prerelease
           gh release upload whisper-win whisper-bin-x64.zip -R $env:GITHUB_REPOSITORY --clobber

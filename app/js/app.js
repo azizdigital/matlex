@@ -125,7 +125,7 @@
   }
   async function startConversation(firstText) {
     if (firstText && L.brain.isActivate(firstText)) return activate();
-    L.diag && L.diag.mark('mula perbualan', L.S.mainMode + (firstText ? ' · ' + firstText.slice(0, 30) : ''));
+    L.diag && L.diag.mark('mula perbualan', firstText ? firstText.slice(0, 30) : '-');
     activity(); L.stt.stop(); clearTimeout(wakeTimer);
     const brief = L.tasks.briefIfNeeded();
     if (brief) { mode = 'talk'; refreshStatus(); F.setEmotion('happy', 4000); U.bubble('', brief); await L.tts.speak(brief); U.bubble(null, null, 3000); }
@@ -153,8 +153,9 @@
   function afterConfirm() { if (busy) { mode = 'think'; refreshStatus(); } else { mode = 'idle'; scheduleWake(); } }
   function checkYesNo(t) {
     const n = L.normalize(t);
-    if (/\b(ya|yes|boleh|ok|okay|setuju|betul|teruskan|hantar)\b/.test(n)) { U.answerConfirm(true); return true; }
-    if (/\b(tak|tidak|no|jangan|batal|cancel)\b/.test(n)) { U.answerConfirm(false); return true; }
+    /* "tak" dahulu: "jangan hantar", "tak boleh", "tidak setuju" = TAK (dulu dibaca sebagai YA) */
+    if (/\b(tak|tidak|no|nope|jangan|batal|cancel|bukan|tak payah|taknak|tak nak|stop|berhenti)\b/.test(n)) { U.answerConfirm(false); return true; }
+    if (/\b(ya|yes|boleh|ok|okay|setuju|betul|teruskan|hantar|yup|yep)\b/.test(n)) { U.answerConfirm(true); return true; }
     return false;
   }
 
@@ -163,7 +164,7 @@
     text = (text || '').trim(); if (!text) return;
     if (busy) {   // soalan lain sedang dijawab: beratur (mesej Hub) atau lepaskan mod dengar (suara)
       if (source === 'typed') { pendingInputs.push(text); U.toast(L.t('Sekejap, saya jawab soalan sebelum ini dulu.')); }
-      else if (mode === 'listen') { mode = 'think'; refreshStatus(); }
+      else if (mode === 'listen') { mode = 'think'; refreshStatus(); U.toast(L.t('Sekejap, saya jawab soalan sebelum ini dulu.')); }
       return;
     }
     if (L.brain.isActivate(text)) return activate();
@@ -282,13 +283,14 @@
     text = L.t(text);
     L.stt.stop(); activity(); F.setEmotion(emotion, 4000); U.bubble('', text);
     mode = 'talk'; refreshStatus(); await L.tts.speak(text); U.bubble(null, null, 6000);
-    mode = 'idle'; scheduleWake();
+    /* AI masih menjawab soalan tadi: kekal "Berfikir", jangan hidupkan wake word */
+    if (busy) { mode = 'think'; refreshStatus(); } else { mode = 'idle'; scheduleWake(); }
   }
   L.on('alarmStop', () => scheduleWake());
   L.on('missed', (it) => U.toast(L.t('Terlepas semasa phone mati') + `: ${it.text || it.kind}`, 8000));
   L.on('fire', (it) => {
     if (it.kind === 'reminder') { L.sound.chirp('chime'); setTimeout(() => announce(`Peringatan${L.S.userName ? ' ' + L.S.userName : ''}: ${it.text}`), 1400); }
-    else { U.alarm(it); F.setEmotion('excited', 5000); }
+    else { activity(); U.alarm(it); F.setEmotion('excited', 5000); }   // terangkan skrin (mod tidur malam)
   });
   L.on('prayerSoon', (p) => announce(`${L.S.prayerBefore} minit lagi masuk waktu ${p.name}.`, 'happy'));
   L.on('prayerTime', (p) => {

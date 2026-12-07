@@ -8,7 +8,9 @@
 | Meta MMS-TTS `zlm` | CC-BY-NC-4.0 (bukan komersial) | Suara BM offline (dimuat turun dalam app, release `voices-v1`) |
 | Piper `en_GB-alan-medium`, `en_GB-jenny_dioco-medium` | Lihat kad model di huggingface.co/rhasspy/piper-voices | Suara English British offline (dimuat turun dalam app) |
 | [espeak-ng](https://github.com/espeak-ng/espeak-ng) data | GPL-3.0 | Data sebutan untuk suara Piper (dimuat turun dalam app) |
-| [OkHttp](https://square.github.io/okhttp/) | Apache-2.0 | Soket ke hub, muat turun suara (APK) |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (`libonnxruntime.so`, dari pakej sherpa-onnx) | MIT | Enjin model untuk wake word dan suara offline (APK) |
+| Model KWS `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01` | Apache-2.0 (k2-fsa/sherpa-onnx) | Wake word "MatLex" (dalam APK) |
+| [OkHttp](https://square.github.io/okhttp/) + Okio, Kotlin stdlib (kebergantungan) | Apache-2.0 | Soket ke hub, muat turun suara (APK) |
 | AndroidX WebKit / Core | Apache-2.0 | APK |
 | [Electron](https://www.electronjs.org) | MIT | MatLex Hub |
 | [ws](https://github.com/websockets/ws) | MIT | Pelayan WebSocket hub |

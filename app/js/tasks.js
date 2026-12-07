@@ -82,7 +82,7 @@
       const q = L.normalize(text);
       if (facts.some(f => L.normalize(f.text) === q)) return { ok: true, duplicate: true };
       facts.push({ id: 'f-' + L.rid(), text: text.slice(0, 300), secret: !!secret, at: Date.now() });
-      saveFacts(); if (L.link) L.link.send({ t: 'memory', op: 'set', facts });
+      saveFacts(); if (L.link) L.link.send({ t: 'memory', op: 'set', facts: T.sharedFacts() });
       return { ok: true };
     },
     /* padam SATU fakta: padanan tepat dahulu; padanan separa hanya jika tepat satu fakta sepadan
@@ -100,22 +100,39 @@
     },
     forgetId(id) {
       const before = facts.length; facts = facts.filter(f => f.id !== id);
-      saveFacts(); if (L.link) L.link.send({ t: 'memory', op: 'set', facts });
+      saveFacts(); if (L.link) L.link.send({ t: 'memory', op: 'set', facts: T.sharedFacts() });
       return { ok: true, removed: before - facts.length };
     },
-    setFacts(list) { if (Array.isArray(list)) { facts = list; saveFacts(); } },
+    /* fakta rahsia kekal dalam phone ini sahaja: tidak dikongsi dengan Hub PC (dan tidak dihantar ke AI) */
+    setFacts(list) { if (Array.isArray(list)) { const mine = facts.filter(f => f.secret); const seen = new Set(mine.map(f => L.normalize(f.text))); facts = list.filter(f => f && !f.secret && !seen.has(L.normalize(f.text))).concat(mine); saveFacts(); } },
+    sharedFacts: () => facts.filter(f => !f.secret),
     promptFacts() { return facts.filter(f => !f.secret).map(f => '- ' + f.text).join('\n'); },
-    /* soalan tentang ingatan rahsia dijawab di phone sahaja, tanpa AI */
+    /* adakah teks ini mengandungi fakta rahsia? (untuk tapis sejarah ke AI dan log diagnostik) */
+    hasSecret(s) {
+      const n = ' ' + L.normalize(s) + ' ';
+      return facts.some(f => {
+        if (!f.secret) return false;
+        const fn = L.normalize(f.text); if (fn.length >= 4 && n.includes(' ' + fn + ' ')) return true;
+        const key = fn.split(' ').filter(w => /\d{3,}/.test(w) || w.length >= 5);   // nombor & kata penting
+        return key.length > 0 && key.filter(w => n.includes(' ' + w + ' ')).length >= Math.max(1, Math.ceil(key.length * 0.6));
+      });
+    },
+    /* soalan tentang ingatan rahsia dijawab di phone sahaja, tanpa AI.
+       Hanya bila jelas bertanya (bukan arahan), dan kata bertindih cukup banyak: "saya nak balik rumah" tidak menyebut PIN pagar rumah. */
     localSecretAnswer(question) {
       const qn = L.normalize(question);
       if (!/\b(saya|aku|my)\b/.test(qn)) return null;
-      const words = qn.split(' ').filter(w => w.length > 3 && !['saya', 'apakah', 'berapa', 'dimana', 'mana'].includes(w));
-      let best = null, score = 0;
+      if (!/\b(apa|berapa|mana|bila|siapa|what|which|where|when|ingat|remember|rahsia|secret|pin|nombor|number|kata laluan|password|kod|code)\b/.test(qn)) return null;
+      if (/\b(ingatkan|kejutkan|set|buka|pasang|mainkan|timer|alarm|remind|hantar|tolong)\b/.test(qn)) return null;
+      const STOP = ['saya', 'aku', 'apakah', 'berapa', 'dimana', 'mana', 'yang', 'untuk', 'dengan', 'ingat', 'remember', 'rahsia', 'secret'];
+      const words = [...new Set(qn.split(' ').filter(w => w.length > 3 && !STOP.includes(w)))];
+      let best = null, score = 0, need = 2;
       for (const f of facts.filter(f => f.secret)) {
-        const fn = L.normalize(f.text); const s = words.filter(w => fn.includes(w)).length;
-        if (s > score) { score = s; best = f; }
+        const fw = L.normalize(f.text).split(' ').filter(w => w.length > 3 && !STOP.includes(w));
+        const s = words.filter(w => fw.includes(w)).length;
+        if (s > score) { score = s; best = f; need = Math.min(2, Math.max(1, Math.ceil(fw.length * 0.5))); }
       }
-      return score >= 1 ? best.text : null;
+      return best && score >= need ? best.text : null;
     },
 
     /* ---- briefing pagi ---- */

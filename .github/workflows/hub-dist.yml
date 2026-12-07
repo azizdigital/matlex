@@ -9,10 +9,22 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: hub-dist
+  group: hub-dist-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: hub/package-lock.json }
+      - name: Ujian Hub + semakan app
+        run: |
+          for f in app/js/*.js app/js/qa/*.js; do node --check "$f"; done
+          node scripts/test-offline-qa.js
+          cd hub && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && for f in main.js preload-*.js src/*.js mcp/*.js bin/*.js ui/*.js; do node --check "$f"; done && npm test
   dist:
+    needs: test
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -26,6 +38,12 @@ jobs:
         working-directory: hub
         shell: bash
         run: npm version --no-git-tag-version --allow-same-version "1.0.${{ github.run_number }}"
+      - name: Muka desktop offline (MediaPipe) & versi pada splash
+        shell: bash
+        run: |
+          ./scripts/vendor-mediapipe.sh
+          printf "/* Ditulis oleh GitHub Actions */\nwindow.MATLEX_BUILD = { version: '1.0.%s', build: '%s', date: '%s' };\n" "${{ github.run_number }}" "${GITHUB_SHA::7}" "$(date -u +%F)" > app/js/build.js
+          cat app/js/build.js
       - name: Pasang
         working-directory: hub
         run: npm ci
@@ -55,10 +73,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="1.0.${{ github.run_number }}"
-          NOTES="MatLex Hub $V untuk Windows 10/11 (x64). Muat turun MatLex-Hub-Setup.exe dan pasang (SmartScreen: More info › Run anyway). Portable: satu fail, terus jalan. Kemudian Panel › Otak AI › Pasang & Log masuk ChatGPT."
+          NOTES="MatLex Hub $V untuk Windows 10/11 (x64). Muat turun MatLex-Hub-Setup.exe dan pasang (SmartScreen: More info › Run anyway). Portable: satu fail, terus jalan. Kemudian pasang Node.js LTS, dan Panel › Otak AI › Pasang ChatGPT (Codex), kemudian Log masuk ChatGPT."
           if ! gh release view hub -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create hub -R "$GITHUB_REPOSITORY" --title "MatLex Hub (Windows)" --latest=false --notes "$NOTES"
+            gh release create hub -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "MatLex Hub (Windows)" --notes "$NOTES"
           else
-            gh release edit hub -R "$GITHUB_REPOSITORY" --title "MatLex Hub $V (Windows)" --notes "$NOTES"
+            gh release edit hub -R "$GITHUB_REPOSITORY" --prerelease --title "MatLex Hub $V (Windows)" --notes "$NOTES"
           fi
           gh release upload hub MatLex-Hub-Setup.exe MatLex-Hub-Portable.exe -R "$GITHUB_REPOSITORY" --clobber

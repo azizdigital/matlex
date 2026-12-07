@@ -100,15 +100,35 @@
     /* hantar rakaman yang belum selamat di PC */
     async uploadPending() {
       if (uploading || !L.link.connected) return;
-      const m = load().find(x => ['ready', 'error'].includes(x.status) || (x.status === 'hub' && !x.hubOk));
+      const now = Date.now();
+      const m = load().find(x => (['ready', 'error'].includes(x.status) || (x.status === 'hub' && !x.hubOk)) && !x.failed && (x.nextTry || 0) <= now);
       if (!m) return;
       uploading = m.id;
-      try { await upload(m); } catch (e) { const x = get(m.id); if (x) { x.status = 'ready'; x.error = String(e.message || e); put(x); } }
+      let ok = false;
+      try { await upload(m); ok = true; }
+      catch (e) {
+        /* cuba semula dengan jeda makin panjang (1.5 s → 30 s → 5 min); fail audio rosak (read) berhenti selepas 3 kali */
+        const x = get(m.id);
+        if (x) {
+          const why = String(e.message || e);
+          x.tries = (x.tries || 0) + 1; x.status = 'ready'; x.error = why;
+          if (why === 'read' && x.tries >= 3) { x.status = 'error'; x.failed = true; }
+          x.nextTry = Date.now() + [1500, 30000, 300000][Math.min(x.tries - 1, 2)];
+          put(x);
+          if (!x.failed) setTimeout(() => M.uploadPending(), x.nextTry - Date.now() + 100);
+        }
+      }
       finally { uploading = null; }
-      setTimeout(() => M.uploadPending(), 1500);
+      if (ok) setTimeout(() => M.uploadPending(), 1500);
+    },
+    /* butang "Hantar ke PC": kosongkan kiraan cuba semula */
+    retry(id) {
+      const x = get(id);
+      if (x) { x.failed = false; x.tries = 0; x.nextTry = 0; if (x.status === 'error') x.status = 'ready'; put(x); }
+      M.uploadPending();
     },
     async remove(id) {
-      if (hasFile()) N().meetDelete(id);
+      if (hasFile()) N().meetDelete(id); else L.sound.delFile && L.sound.delFile(id);
       save(load().filter(m => m.id !== id)); L.emit('meetings', load());
     },
     text(id) { const m = get(id); return m ? (m.segments || []).map(s => `[${s.time}] ${s.text}`).join('\n') : ''; }
@@ -136,7 +156,7 @@
           if (!L.link.send({ t: 'rec', op: 'chunk', id: m.id, seq: next, data })) { off(); return reject(new Error('link')); }
           next++;
         }
-        if (acked >= n - 1 && !stopSent) stopSent = true, waitSaved(), L.link.send({ t: 'rec', op: 'stop', id: m.id, segments: (m.segments || []).length ? m.segments : null, seconds: m.seconds || Math.round(total / 2 / RATE), title: m.title, startedAt: m.startedAt });
+        if (acked >= n - 1 && !stopSent) stopSent = true, waitSaved(), L.link.send({ t: 'rec', op: 'stop', id: m.id, segments: null, seconds: m.seconds || Math.round(total / 2 / RATE), title: m.title, startedAt: m.startedAt });
       };
       const onAck = (msg) => {
         if (msg.id !== m.id) return;
@@ -147,10 +167,14 @@
       const onSaved = (msg) => {
         if (msg.id !== m.id) return;
         done = true; off();
+        /* padam audio phone hanya jika PC simpan rakaman penuh (complete + tempoh sepadan) */
+        const secs = m.seconds || Math.round(total / 2 / RATE);
+        if (msg.complete === false || (msg.seconds != null && msg.seconds < secs - 2)) { reject(new Error('incomplete')); return; }
         const x = get(m.id) || m;
-        if (Array.isArray(msg.segments) && msg.segments.length && !(x.segments || []).length) addSegs(x, msg.segments);
-        x.status = 'saved'; x.progress = null; x.pcFile = msg.file || ''; x.minutes = !!msg.minutes; put(x);
-        if (hasFile() && x.native) N().meetDelete(x.id); else L.sound.saveFile && L.sound.saveFile(x.id, new Blob([]));   // padam selepas selamat di PC
+        /* phone tiada Whisper: transkrip Hub (penuh) menggantikan segmen separa semasa rakaman */
+        if (Array.isArray(msg.segments) && msg.segments.length) { x.segments = []; addSegs(x, msg.segments); }
+        x.status = 'saved'; x.progress = null; x.pcFile = msg.file || ''; x.minutes = !!msg.minutes; x.tries = 0; x.error = ''; put(x);
+        if (hasFile() && x.native) N().meetDelete(x.id); else L.sound.delFile && L.sound.delFile(x.id);   // padam selepas selamat di PC
         L.ui.toast(L.t('Mesyuarat disimpan di PC ✓'));
         L.emit('transcript', x.segments || [], []);
         resolve();

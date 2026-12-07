@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MatLex · muat turun model suara offline (dipakai oleh CI untuk APK dan ujian).
+# MatLex · muat turun model suara offline (dipakai oleh voices.yml untuk release voices-v1, dan ujian suara/wake word).
 # Keluaran: $1/ms (Meta MMS Bahasa Melayu), $1/en_male, $1/en_female (Piper, Inggeris British), $1/espeak-ng-data
 set -euo pipefail
 OUT="${1:?folder keluaran}"; mkdir -p "$OUT"; cd "$OUT"

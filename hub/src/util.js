@@ -43,7 +43,13 @@ function run(file, args = [], opts = {}) {
     let out = '', err = '', done = false;
     let p;
     try { p = spawn(cmd, a, o); } catch (e) { resolve({ code: -1, stdout: '', stderr: e.message }); return; }
-    const timer = opts.timeout ? setTimeout(() => { if (!done) { try { killTree(p); } catch (e) {} err += '\n[tamat masa]'; } }, opts.timeout) : 0;
+    const timer = opts.timeout ? setTimeout(() => {
+      if (done) return;
+      try { killTree(p); } catch (e) {}
+      err += '\n[tamat masa]';
+      /* jika proses (atau cucunya) tidak mati dan "close" tidak tiba, jangan tergantung selama-lamanya */
+      setTimeout(() => { if (!done) { done = true; try { p.stdout.destroy(); p.stderr.destroy(); } catch (e) {} resolve({ code: -1, stdout: out, stderr: err }); } }, 5000);
+    }, opts.timeout) : 0;
     p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8');
     p.stdout.on('data', d => { out += d; if (opts.onStdout) opts.onStdout(d); });
     p.stderr.on('data', d => { err += d; });

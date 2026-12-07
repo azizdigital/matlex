@@ -58,7 +58,7 @@
     'Tangkap skrin': 'Screenshot', 'Kunci PC': 'Lock PC', 'Mula / henti rakam': 'Start / stop recording', 'Mula / henti live': 'Start / stop live', 'Mute mic OBS': 'Mute OBS mic', 'Jeda rakaman': 'Pause recording',
     'Simpan (Ctrl+S)': 'Save (Ctrl+S)', 'Taip salam': 'Type greeting', 'Folder MatLex': 'MatLex folder', 'Kerja': 'Work',
     /* --- settings --- */
-    'Bahasa / Language': 'Language / Bahasa', 'Rupa': 'Look', 'Identiti': 'Identity', 'Otak AI': 'AI brain', 'Suara & Mod Live': 'Voice & Live mode', 'Kamera': 'Camera', 'Solat & cuaca': 'Prayer & weather',
+    'Bahasa / Language': 'Language / Bahasa', 'Rupa': 'Look', 'Identiti': 'Identity', 'Otak AI': 'AI brain', 'Kamera': 'Camera', 'Solat & cuaca': 'Prayer & weather',
     'Hub PC': 'PC Hub', 'Penggunaan hari ini': 'Usage today', 'Data': 'Data',
     'Tukar gaya ikut masa (HUD siang, MatLex malam)': 'Change look by time (HUD by day, MatLex at night)', 'Warna mata': 'Eye colour', 'Ikut gaya': 'Match look', 'Hijau': 'Green', 'Hijau lembut': 'Soft green', 'Kuning': 'Yellow', 'Merah jambu': 'Pink', 'Ungu': 'Purple', 'Putih': 'White',
     'Lindungi skrin OLED (anjak sedikit setiap 2 minit)': 'Protect OLED screen (shift slightly every 2 minutes)', 'Malapkan skrin bila idle': 'Dim screen when idle', 'Tidur waktu malam (11 malam – 6 pagi), skrin gelap': 'Sleep at night (11 pm – 6 am), dark screen',

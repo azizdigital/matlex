@@ -46,7 +46,7 @@ async function setup({ quiet } = {}) {
       fs.writeFileSync(bak, raw); say('✓ Sandaran: ' + bak);
     }
     s.hooks = s.hooks || {};
-    const q = p => (/\s/.test(p) ? `"${p}"` : p);
+    const q = p => `"${p}"`;   // sentiasa dipetik: bash (Git Bash) dan cmd kedua-duanya kekalkan laluan Windows
     const cmd = `${viaElectron ? 'ELECTRON_RUN_AS_NODE=1 ' : ''}${q(node)} ${q(NOTIFY)}`;
     for (const ev of ['Stop', 'Notification']) {
       const list = Array.isArray(s.hooks[ev]) ? s.hooks[ev] : [];

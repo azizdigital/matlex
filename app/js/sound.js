@@ -69,6 +69,12 @@
     const d = await db();
     return new Promise((res, rej) => { const tx = d.transaction('files', 'readwrite'); tx.objectStore('files').put(blob, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
   };
+  S.delFile = async (key) => {
+    try {
+      const d = await db();
+      await new Promise((res) => { const tx = d.transaction('files', 'readwrite'); tx.objectStore('files').delete(key); tx.oncomplete = res; tx.onerror = () => res(); });
+    } catch (e) {}
+  };
   S.getFile = async (key) => {
     try {
       const d = await db();

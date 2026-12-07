@@ -13,7 +13,7 @@ process.stdin.on('end', run);
 setTimeout(run, 3000);
 
 let done = false;
-if (process.env.MATLEX_HUB_CHILD) process.exit(0);   // kerja yang dimulakan oleh hub sendiri
+if (process.env.MATLEX_HUB_CHILD || process.env.LEKIR_HUB_CHILD) process.exit(0);   // kerja yang dimulakan oleh hub sendiri (MatLex atau Lekir)
 async function run() {
   if (done) return; done = true;
   let j = {}; try { j = JSON.parse(input || '{}'); } catch (e) { return process.exit(0); }   // input separuh (stdin lambat): abaikan, jangan lapor salah

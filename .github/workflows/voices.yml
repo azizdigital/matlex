@@ -5,7 +5,7 @@ name: Terbitkan suara offline (voices-v1)
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'wip/**']
+    branches: [main]
     paths: ['scripts/tts/fetch-voices.sh', '.github/workflows/voices.yml']
 permissions:
   contents: write
@@ -26,10 +26,13 @@ jobs:
           mkdir -p out
           cd /tmp/voices
           for p in ms en_male en_female; do
-            test -s "$p/model.onnx" && test -s "$p/tokens.txt"
+            test -s "$p/model.onnx"
+            test -s "$p/tokens.txt"
             zip -q -r "$GITHUB_WORKSPACE/out/voice-$p.zip" "$p"
           done
           test -d espeak-ng-data
+          # lesen data sebutan (GPL-3.0) ikut sekali dalam pek
+          curl -fsSL --retry 3 -o espeak-ng-data/COPYING https://raw.githubusercontent.com/espeak-ng/espeak-ng/master/COPYING
           zip -q -r "$GITHUB_WORKSPACE/out/voice-espeak.zip" espeak-ng-data
           cd "$GITHUB_WORKSPACE/out"
           for z in *.zip; do unzip -tq "$z"; done
@@ -46,13 +49,17 @@ jobs:
             echo '}'
           } > voices.json
           cat voices.json
+      - uses: actions/upload-artifact@v4
+        with: { name: matlex-voices, path: out/ }
       - name: Terbitkan ke release voices-v1
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           if ! gh release view voices-v1 -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create voices-v1 -R "$GITHUB_REPOSITORY" --title "Suara offline MatLex (v1)" --latest=false \
+            gh release create voices-v1 -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Suara offline MatLex (v1)" \
               --notes "Pek suara offline untuk app MatLex (dimuat turun dalam app: Settings › Suara offline). BM: Meta MMS zlm (CC-BY-NC 4.0). English British: Piper alan / jenny_dioco. Data sebutan: espeak-ng (GPL-3.0)."
           fi
+          gh release edit voices-v1 -R "$GITHUB_REPOSITORY" --prerelease   # bukan "Latest": releases/latest mesti APK
           gh release upload voices-v1 out/*.zip out/voices.json -R "$GITHUB_REPOSITORY" --clobber

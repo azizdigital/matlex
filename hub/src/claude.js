@@ -37,7 +37,7 @@ class Claude {
     args.push(...extraArgs);
     this.busy++;
     try {
-      const opts = { cwd, input: prompt, timeout, env: Object.assign({ MATLEX_HUB_CHILD: '1' }, env) };   // hook MatLex tak berbunyi untuk kerja hub sendiri
+      const opts = { cwd, input: prompt, timeout, env: Object.assign({ MATLEX_HUB_CHILD: '1', LEKIR_HUB_CHILD: '1' }, env) };   // hook MatLex (dan Lekir, jika dipasang) tak berbunyi untuk kerja hub sendiri
       let r = await util.run(b, args, opts);
       if (r.code !== 0 && /unknown option.*max-turns/i.test(r.stderr)) { args.splice(args.indexOf('--max-turns'), 2); r = await util.run(b, args, opts); }
       let j = null;

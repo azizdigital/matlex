@@ -224,7 +224,12 @@ class Hub extends EventEmitter {
           try { const r = await (engine === 'claude' ? this.claude : this.codex).dev({ repo: m.repo, task: String(m.task || '') }); return reply(true, r); }
           finally { this.emit('busy', { what: 'dev', repo: m.repo, engine, on: false }); }
         }
-        case 'devPush': { const text = await this.claude.push({ repo: m.repo, devId: m.devId }); this.log(text); return reply(true, { text }); }
+        case 'devPush': {
+          const perm = (this.cfg.permissions || {}).dev;
+          if (perm === 'off') throw new Error('Kebenaran ubah app dimatikan di Hub');
+          if (perm === 'pc' && !(await this.confirmOnPc(`${client.name} minta push perubahan ke ${m.repo}`))) throw new Error('Ditolak di PC');
+          const text = await this.claude.push({ repo: m.repo, devId: m.devId }); this.log(text); return reply(true, { text });
+        }
         case 'job': {
           if (m.op === 'add') { const j = this.jobs.add({ when: m.when, prompt: m.prompt, engine: ai.engineOf(m.engine) }); this.emit('jobs'); return reply(true, { id: j.id, text: `Dijadualkan: ${j.label}` }); }
           if (m.op === 'list') return reply(true, { jobs: this.jobs.list().map(j => ({ id: j.id, label: j.label, prompt: j.prompt, enabled: j.enabled })) });

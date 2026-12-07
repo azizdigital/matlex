@@ -118,8 +118,11 @@ public class Bridge {
     @JavascriptInterface public void voiceDownload(String packs) { tts.voiceDownload(packs); }
     @JavascriptInterface public void voiceCancel() { tts.voiceCancel(); }
     @JavascriptInterface public void voiceDelete(String pack) { tts.voiceDelete(pack); }
-    /** Mod Live aktif: hentikan suara offline dan jeda pemuatan model supaya CPU untuk audio Live */
-    @JavascriptInterface public void voiceBusy(boolean busy) { tts.setBusy(busy); }
+    /** skrin phone berkunci? (tindakan PC/emel ditolak bila berkunci: MatLex boleh dipapar atas skrin kunci untuk alarm) */
+    @JavascriptInterface public boolean isLocked() {
+        android.app.KeyguardManager k = (android.app.KeyguardManager) act.getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        return k != null && k.isKeyguardLocked();
+    }
 
     /* ---------- skrin & getaran ---------- */
     @JavascriptInterface public void setKeepAwake(boolean on) {
@@ -152,10 +155,21 @@ public class Bridge {
     @JavascriptInterface public void linkSend(String msg) { link.send(msg); }
     @JavascriptInterface public void linkClose() { link.close(); }
 
-    /* ---------- HTTP tanpa sekatan CORS (cuaca, DuckDuckGo) ---------- */
+    /* ---------- buka laman/app luar dalam pelayar (bukan dalam WebView yang ada jambatan ini) ---------- */
+    @JavascriptInterface public void openExternal(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme())) return;
+            Intent i = new Intent(Intent.ACTION_VIEW, u); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(i);
+        } catch (Exception ignored) {}
+    }
+
+    /* ---------- HTTP tanpa sekatan CORS (cuaca, waktu solat, DuckDuckGo): https sahaja ---------- */
     @JavascriptInterface public void http(String id, String method, String url, String headersJson, String body) {
         io.execute(() -> {
             try {
+                if (url == null || !url.startsWith("https://")) throw new IllegalArgumentException("https sahaja");
                 Request.Builder rb = new Request.Builder().url(url);
                 JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
                 String ctype = "application/json";
@@ -173,8 +187,6 @@ public class Bridge {
             } catch (Exception e) { result(id, false, String.valueOf(e.getMessage())); }
         });
     }
-
-    private static String quoteJson(String s) { return JSONObject.quote(s); }
 
     /* ---------- buka setting Android ---------- */
     @JavascriptInterface public void openSettings(String which) {

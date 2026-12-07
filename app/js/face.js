@@ -47,7 +47,7 @@
 
   const F = L.face = {
     gaze: { x: 0, y: 0, nextRandom: 0, faceSeenAt: 0 },
-    level: 0,             // tahap suara sebenar 0..1 (Mod Live)
+    level: 0,             // tahap suara 0..1 (tidak digunakan buat masa ini)
     talking: false,
     thinkingDots: false,
     hudMode: false,       // muka kecil bila jam dipaparkan
@@ -121,11 +121,19 @@
     c.quadraticCurveTo(X(-0.5), Y(-0.46), X(-0.46), Y(-0.5));
     c.closePath();
   }
+  function mix(a, b, k) {
+    const h = s => { s = String(s).replace('#', ''); if (s.length === 3) s = s.replace(/./g, x => x + x); const n = parseInt(s, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const A = h(a), B = h(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+  }
   function eyeLogo(c, ex, ey, ew, eh, side, p, shape, t, col, core) {
     if (shape) { eyeMinimal(c, ex, ey, ew * 0.8, eh, side, p, shape, t, col); return; }
     c.globalCompositeOperation = 'source-over';
     const g = c.createLinearGradient(ex - ew / 2, ey, ex + ew / 2, ey);
-    g.addColorStop(0, col); g.addColorStop(0.5, '#7FE3FF'); g.addColorStop(1, col);
+    /* warna pilihan pemilik: tengah & teras dicampur putih dari warna itu (dulu sentiasa biru/putih) */
+    const custom = !!L.S.eyeColor;
+    g.addColorStop(0, col); g.addColorStop(0.5, custom ? mix(col, '#FFFFFF', 0.35) : '#7FE3FF'); g.addColorStop(1, col);
+    if (custom) core = mix(col, '#FFFFFF', 0.75);
     c.fillStyle = g; logoEye(c, ex, ey, ew, eh, side, 1); c.fill();
     /* teras putih panas (seperti cahaya dalam logo) */
     c.fillStyle = core; c.globalAlpha = 0.85; logoEye(c, ex - side * ew * 0.04, ey - eh * 0.02, ew * 0.62, eh * 0.42, side, 1); c.fill(); c.globalAlpha = 1;
@@ -181,6 +189,7 @@
     /* jimat bateri: 45 fps bila bercakap/beremosi, 30 fps bila biasa, 15 fps bila tidur */
     const nm = F.current(), minDt = F.talking || (nm !== 'neutral' && nm !== 'sleep' && nm !== 'listening') ? 22 : nm === 'sleep' ? 66 : 33;
     const dt = t - lastFrame; if (dt < minDt) return; lastFrame = t;
+    if (!cv.width || !cv.height || !off.width || !off.height) { resize(); return; }   // WebView belum susun atur (saiz 0)
     if (document.hidden) return;
     const k = 1 - Math.exp(-dt / 1000 * 11);
     const name = F.current(), emo = EMO[name], look = F.look(), col = F.color();

@@ -14,7 +14,7 @@
   const FOREIGN = /[\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{2,}/;
   const ASKED_LANG = /\b(cina|mandarin|chinese|tamil|hindi|jepun|japanese|korea|korean|thai|terjemah\w*|translate|translation)\b/i;
   const latinish = (s) => { const letters = String(s || '').match(/\p{L}/gu) || []; if (!letters.length) return true; const lat = String(s).match(/[A-Za-z\u00C0-\u024F]/g) || []; return lat.length / letters.length >= 0.8; };
-  let history = L.store.get('history', []).filter(m => m && latinish(m.content));
+  let history = L.store.get('history', []).filter(m => m && latinish(m.content) && !(L.tasks && L.tasks.hasSecret(m.content)));
   const saveHistory = () => { while (history.length > 20) history.shift(); while (history.length && history[0].role !== 'user') history.shift(); L.store.set('history', history); };
 
   function context(mode) {
@@ -63,7 +63,7 @@
   const ENGINE_NAME = { chatgpt: 'ChatGPT', claude: 'Claude' };
   async function hubAi(engine, messages, system, imageB64) {
     if (!L.link.connected) throw { code: 'nopc' };
-    const convo = messages.slice(-8).map(m => `${m.role === 'user' ? 'Owner' : (L.S.botName || 'MatLex')}: ${m.content}`).join('\n');
+    const convo = messages.filter(m => !L.tasks.hasSecret(m.content)).slice(-8).map(m => `${m.role === 'user' ? 'Owner' : (L.S.botName || 'MatLex')}: ${m.content}`).join('\n');
     let r;
     try { r = await L.link.request('ai', { engine, system, prompt: convo, image: imageB64 || null }, 320000); }   // Hub beri AI sehingga 300 s (skill/carian)
     catch (e) { const m = e && e.message; throw { code: m === 'timeout' ? 'timeout' : m === 'hub-offline' ? 'nopc' : (e && e.code) || 'server', engine, detail: e && (e.friendly || m) }; }
@@ -74,19 +74,24 @@
   /* ---------------- tafsir jawapan ---------------- */
   function parseReply(raw) {
     let text = raw || '', actions = [];
-    const m = text.match(/ACTIONS:\s*(\[[\s\S]*\])\s*$/);
-    if (m) { try { actions = JSON.parse(m[1]); } catch (e) { actions = []; } text = text.slice(0, m.index); }
+    const m = text.match(/(?:```\w*\s*)?ACTIONS:\s*(\[[\s\S]*\])\s*(?:```)?\s*$/);
+    let broken = false;
+    if (m) { try { actions = JSON.parse(m[1]); } catch (e) { actions = []; broken = true; L.diag && L.diag.mark('ai: ACTIONS rosak', m[1].slice(0, 80)); } text = text.slice(0, m.index); }
     let emotion = 'neutral';
     const em = text.match(/^\s*\[(\w+)\]/); if (em && EMO_TAGS.includes(em[1].toLowerCase())) emotion = em[1].toLowerCase();
     text = text.replace(/\[(\w+)\]/g, (all, w) => EMO_TAGS.includes(w.toLowerCase()) ? '' : all)
       .replace(/https?:\/\/\S+/g, '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim();
-    return { text, emotion, actions: Array.isArray(actions) ? actions.filter(a => a && a.tool) : [] };
+    return { text, emotion, broken, actions: Array.isArray(actions) ? actions.filter(a => a && a.tool) : [] };
   }
 
   /* ---------------- arahan pantas (tanpa AI, juga offline) ---------------- */
   function parseClock(h, m, part) {
     h = parseInt(h, 10); m = parseInt(m || '0', 10);
-    if (part) { part = part.toLowerCase(); if (/petang|malam|pm/.test(part) && h < 12) h += 12; if (/tengah ?hari/.test(part) && h < 11) h += 12; if (/pagi|am/.test(part) && h === 12) h = 0; }
+    if (part) {
+      part = part.toLowerCase();
+      if (/tengah ?malam/.test(part)) { if (h === 12) h = 0; }
+      else { if (/petang|malam|pm/.test(part) && h < 12) h += 12; if (/tengah ?hari/.test(part) && h < 11) h += 12; if (/pagi|am/.test(part) && h === 12) h = 0; if (/malam/.test(part) && h === 12) h = 0; }
+    }
     else if (h < 7) h += 12;
     const d = new Date(); d.setHours(h, m, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
     return d.getTime();
@@ -107,8 +112,9 @@
     }
     /* "guna Claude" tanpa soalan: soalan seterusnya sahaja */
     if ((m = stripName(text).match(ONCE_ALONE))) {
+      if (!L.link.connected) return { text: friendly({ code: 'nopc' }), emotion: 'sad' };
       onceNext = engineOf(m[1]);
-      return { text: onceNext === 'claude' ? 'Okay, soalan seterusnya saya tanya Claude. Apa soalannya?' : 'Okay, soalan seterusnya saya tanya ChatGPT. Apa soalannya?', emotion: 'happy' };
+      return { text: onceNext === 'claude' ? 'Okay, soalan seterusnya saya tanya Claude. Apa soalannya?' : 'Okay, soalan seterusnya saya tanya ChatGPT. Apa soalannya?', emotion: 'happy', keepOnce: true };
     }
     if (ACTIVATE.test(t.replace(new RegExp('^' + L.normalize(L.S.botName || 'matlex') + '\\b[, ]*'), 'matlex '))) return { text: activationLine(), emotion: 'excited', activate: true };
     if (/\b(reboot|restart|reset)\s+(your\s+|ur\s+|semula\s+)?(memory|memori|system|sistem|otak|brain)\b|\breboot\s+(diri|awak|kau)\b/.test(t)) {
@@ -142,10 +148,18 @@
       if (/(ini apa|apa (ni|ini|tu|itu)|apakah ini|what(?:'s| is) (this|that)|tengok ni|baca (ni|ini|tulisan)|read this)/.test(t)) return null;   // terus ambil gambar melalui AI
       return { text: f === 'environment' ? 'Okay, kamera belakang. Tanya "ini apa?" bila dah sedia.' : 'Okay, kamera depan.', emotion: 'happy' };
     }
-    if ((m = text.trim().match(/^(?:matlex[, ]+)?(?:tolong\s+)?(?:ingat|simpan)\s+(?:secara\s+)?rahsia[,:]?\s+(?:yang\s+|bahawa\s+)?(.{3,})$/i) || text.trim().match(/^(?:matlex[, ]+)?remember\s+(?:this\s+)?secretly[,:]?\s+(?:that\s+)?(.{3,})$/i))) {
+    /* ingatan rahsia: kekal dalam phone, tidak ke AI, Hub atau log */
+    const s0 = stripName(text).replace(/^(?:boleh\s+tak\s+|tolong\s+|please\s+|can\s+you\s+)+/i, '');
+    if ((m = s0.match(/^(?:ingat|simpan)(?:kan)?\s+(?:ini\s+|yang\s+ini\s+)?(?:secara\s+)?(?:sebagai\s+)?rahsia(?:\s+ya)?[,:.]?\s+(?:yang\s+|bahawa\s+)?(.{3,})$/i) || s0.match(/^remember\s+(?:this\s+)?(?:secretly|as\s+(?:a\s+)?secret|(?:a\s+)?secret)[,:.]?\s+(?:that\s+)?(.{3,})$/i) || s0.match(/^(?:ini\s+)?rahsia[,:]\s+(?:ingat\s+)?(.{3,})$/i))) {
       L.tasks.remember(m[1], true);
-      return { text: /^remember/i.test(text.trim().replace(/^matlex[, ]+/i, '')) ? 'Saved secretly on this phone. It will never be sent to any AI.' : 'Disimpan secara rahsia dalam phone ini. Ia tak akan dihantar ke mana-mana AI.', emotion: 'wink' };
+      return { text: /^remember/i.test(s0) ? 'Saved secretly on this phone. It will never be sent to any AI.' : 'Disimpan secara rahsia dalam phone ini. Ia tak akan dihantar ke mana-mana AI.', emotion: 'wink', private: true };
     }
+    /* ada kata "rahsia/secret" + "ingat/simpan" tapi bentuk ayat tak dikenali: jangan hantar ke AI */
+    if (/\b(rahsia|secret(?:ly)?)\b/i.test(s0) && /\b(ingat|simpan|remember|save|store)\b/i.test(s0)) {
+      return { text: 'Untuk simpan rahsia, sebut: "ingat rahsia, ..." diikuti fakta itu. Ayat tadi tak saya hantar ke mana-mana AI.', emotion: 'neutral', private: true };
+    }
+    /* kamera: "ini apa?" / "what is this?" bila PC bersambung → AI (alat look), bukan bank jawapan */
+    if (L.link.connected && /^(?:ini apa|apa (?:ni|ini|tu|itu)|apakah ini|benda apa (?:ni|ini)|what(?:'s| is) (?:this|that)|tengok (?:ni|ini)|baca (?:ni|ini|tulisan ini)|read this)\b[?.! ]*(?:ya|ye)?[?.! ]*$/i.test(stripName(text))) return { look: true };
     if (/(pukul berapa|jam berapa|what time is it|what's the time)/.test(t)) return { text: `Sekarang pukul ${L.fmtTime12(new Date())}.`, emotion: 'happy' };
     if (/(hari ni hari apa|hari ini hari apa|tarikh hari ini|tarikh hari ni|what day is it|what'?s the date)/.test(t)) return { text: `Hari ini ${L.fmtDate(new Date())}.`, emotion: 'happy' };
     if ((m = t.match(/(?:bila|pukul berapa)\s+(?:waktu\s+)?(subuh|zohor|zuhur|asar|maghrib|isyak|isya|jumaat)/)) || /waktu solat/.test(t)) {
@@ -203,7 +217,7 @@
     }
     /* butang "Ini apa?" disebut dengan suara: terus ke AI (alat look → kamera), bukan tekan butang (ia tanya semula & diabaikan kerana sibuk) */
     if (L.deck) { const b = L.deck.match(t); if (b && b.id !== 'matlex:look') { L.deck.press(b); return { text: `${L.t(b.label)}.`, emotion: 'happy' }; } }
-    const secret = L.tasks.localSecretAnswer(text); if (secret) return { text: `Yang saya ingat: ${secret}.`, emotion: 'wink' };
+    const secret = L.tasks.localSecretAnswer(text); if (secret) return { text: `Yang saya ingat: ${secret}.`, emotion: 'wink', private: true };
     return null;
   }
 
@@ -215,8 +229,8 @@
     if (c === 'quota') return err.engine === 'chatgpt' ? 'Had ChatGPT dah habis buat masa ni. Sebut "guna Claude" kalau nak Claude jawab.' : 'Had Claude dah habis buat masa ni. Cuba lagi kemudian.';
     if (c === 'timeout') return `${who} lambat sangat menjawab. Cuba lagi?`;
     if (c === 'disabled') return `${who} dimatikan di MatLex Hub.`;
-    if (!L.online()) return 'Tiada internet. Saya masih boleh buat jam, timer, reminder, waktu solat dan jawapan offline.';
-    return 'Alamak, otak saya tersangkut sekejap. Cuba lagi?';
+    if (err && err.detail) L.diag && L.diag.mark('ai: ralat', `${c || '?'} · ${String(err.detail).slice(0, 120)}`);
+    return `Alamak, ${who} di PC ada masalah sekejap. Cuba lagi?`;
   }
 
   /* ---------------- pilih AI ---------------- */
@@ -226,14 +240,14 @@
   const SWITCH = new RegExp(`^(?:tolong\\s+)?(?:(?:tukar|switch|beralih)\\s+(?:ke\\s+|to\\s+)?${AI_W}|(?:guna|pakai|use)\\s+${AI_W}\\s+(?:terus|mulai\\s+sekarang|selepas\\s+ini|lepas\\s+ni|from\\s+now(?:\\s+on)?))[.!]?$`, 'i');
   /* satu soalan: "guna Claude, ...", "tanya ChatGPT ..." */
   const ONCE = new RegExp(`^(?:tolong\\s+)?(?:guna|pakai|tanya|use|ask)\\s+${AI_W}\\b[,:.]?\\s*`, 'i');
-  const ONCE_ALONE = new RegExp(`^(?:tolong\\s+)?(?:guna|pakai|use)\\s+${AI_W}[.!]?$`, 'i');
+  const ONCE_ALONE = new RegExp(`^(?:tolong\\s+)?(?:guna|pakai|tanya|use|ask)\\s+${AI_W}[.!?]?$`, 'i');
   let onceNext = null;   // "guna Claude" tanpa soalan: untuk soalan seterusnya
   const engineOf = (w) => /claude/i.test(w || '') ? 'claude' : 'chatgpt';
   const stripName = (s) => String(s || '').trim().replace(new RegExp('^(?:hey\\s+|hei\\s+|ok\\s+)?' + L.normalize(L.S.botName || 'matlex') + '\\b[,.!]?\\s*', 'i'), '');
   /* {engine, text}: text tanpa "guna Claude" di depan */
   function pickEngine(text) {
     const s = stripName(text), m = s.match(ONCE);
-    if (m) { onceNext = null; return { engine: engineOf(m[1] || m[2]), text: s.slice(m[0].length).trim() || s }; }
+    if (m) { onceNext = null; return { engine: engineOf(m[1] || m[2]), text: s.slice(m[0].length).trim() || s, explicit: true }; }
     if (onceNext) { const e = onceNext; onceNext = null; return { engine: e, text }; }
     return { engine: L.S.aiEngine === 'claude' ? 'claude' : 'chatgpt', text };
   }
@@ -257,13 +271,19 @@
     /* soalan → {text, emotion} */
     async ask(text, opts = {}) {
       const quick = opts.skipLocal ? null : local(text);
+      if (quick && quick.look) {   // "ini apa?": terus ambil gambar dan tanya AI
+        const img = await L.camera.snapshot({ hint: 'Tunjuk benda tu, kemudian tekan butang bulat' });
+        if (!img) return { text: L.t('Okay, tak jadi ambil gambar.'), emotion: 'neutral' };
+        return B.ask(text, { image: img, skipLocal: true, engine: opts.engine });
+      }
       if (quick && quick.text) quick.text = L.t(quick.text);
-      if (quick) { remember('user', text); if (quick.text) remember('assistant', `[${quick.emotion}] ${quick.text}`); return quick; }
-      /* bank jawapan offline: sentiasa dicuba dulu (pilihan pemilik), AI hanya jika tiada padanan */
-      const qa = !opts.image && !opts.skipLocal && L.qa ? L.qa.match(text, { online: L.link.connected }) : null;   // PC bersambung: padanan ketat, soalan lain terus ke AI; tanpa PC: padanan longgar
-      if (qa) { remember('user', text); remember('assistant', `[${qa.emotion}] ${qa.text}`); L.usage && L.usage('offline'); return { text: qa.text, emotion: qa.emotion, offline: true }; }
+      if (quick) { if (!quick.keepOnce) onceNext = null; if (!quick.private) { remember('user', text); if (quick.text) remember('assistant', `[${quick.emotion}] ${quick.text}`); } return quick; }
+      /* "guna Claude, ..." dikenal pasti dulu: soalan untuk AI tertentu tidak dijawab oleh bank offline */
+      const pick = opts.engine ? { engine: opts.engine, text, explicit: true } : pickEngine(text), engine = pick.engine;
+      /* bank jawapan offline: dicuba dulu (pilihan pemilik), AI hanya jika tiada padanan */
+      const qa = !opts.image && !opts.skipLocal && !pick.explicit && L.qa ? L.qa.match(text, { online: L.link.connected }) : null;   // PC bersambung: padanan ketat; tanpa PC: padanan longgar
+      if (qa) { onceNext = null; remember('user', text); remember('assistant', `[${qa.emotion}] ${qa.text}`); L.usage && L.usage('offline'); return { text: qa.text, emotion: qa.emotion, offline: true }; }
       if (!L.link.connected) return { text: L.t(friendly({ code: 'nopc' })), emotion: 'sad' };
-      const pick = opts.engine ? { engine: opts.engine, text } : pickEngine(text), engine = pick.engine;
       remember('user', opts.image ? pick.text + ' [gambar dari kamera]' : pick.text);
       const sys = systemPrompt('classic');
       let msgs = history.map(m => ({ role: m.role, content: m.content }));
@@ -288,7 +308,8 @@
         const needsFollow = results.some(r => ['list_reminders', 'search_web', 'modify_app'].includes(r.tool) || (r.result && r.result.ok === false));
         if (needsFollow) {
           const follow = msgs.concat([{ role: 'assistant', content: out.raw }, { role: 'user', content: 'TOOL RESULTS (answer the owner now, short, no ACTIONS line): ' + JSON.stringify(results).slice(0, 6000) }]);
-          try { const o2 = await chain(follow, sys, null, engine); const r2 = parseReply(o2.raw); reply = { text: r2.text, emotion: r2.emotion || reply.emotion, actions: [] }; } catch (e) {}
+          try { const o2 = await chain(follow, sys, null, engine); const r2 = parseReply(o2.raw); reply = { text: r2.text, emotion: r2.emotion || reply.emotion, actions: [] }; }
+          catch (e) { reply = { text: L.t(friendly(e)), emotion: 'sad', actions: [], error: true }; }
         }
       }
       /* jawapan dalam tulisan asing (Cina/Korea/India/Thai) sedangkan pemilik tak minta terjemahan: minta semula sekali */
@@ -300,7 +321,8 @@
         } catch (e) {}
         if (FOREIGN.test(reply.text || '')) reply = { text: L.t('Maaf, saya tersasul bahasa. Boleh ulang soalan tadi?'), emotion: 'sad', actions: [] };
       }
-      if (!reply.text) reply.text = 'Okay.';
+      if (reply.broken && !reply.actions.length) reply = { text: L.t('Maaf, saya tak dapat jalankan arahan tadi. Cuba sebut sekali lagi?'), emotion: 'confused', actions: [] };
+      if (!reply.text) reply.text = L.t('Okay.');
       remember('assistant', `[${reply.emotion}] ${reply.text}`);
       reply.via = out.via;
       return reply;
@@ -310,11 +332,12 @@
   /* bar status + log masa untuk setiap soalan (mod biasa / menaip) */
   const askRaw = B.ask;
   B.ask = async function (text, opts = {}) {
-    const t0 = Date.now(); L.diag && L.diag.mark('soalan', String(text).slice(0, 80));
+    const t0 = Date.now(), hide = s => (L.tasks.hasSecret(s) || /\b(rahsia|secret)\b/i.test(s)) ? '(rahsia)' : String(s).slice(0, 80);
+    L.diag && L.diag.mark('soalan', hide(text));
     if (!opts.skipLocal) L.busy && L.busy.set('think', 'Berfikir…');
     try {
       const r = await askRaw.call(B, text, opts);
-      L.diag && L.diag.mark('jawapan', `${((Date.now() - t0) / 1000).toFixed(1)} s · ${String(r && r.text || '').slice(0, 60)}`);
+      L.diag && L.diag.mark('jawapan', `${((Date.now() - t0) / 1000).toFixed(1)} s · ${r && r.private ? '(rahsia)' : hide(String(r && r.text || '')).slice(0, 60)}`);
       return r;
     } finally { if (!opts.skipLocal) L.busy && L.busy.clear('think'); }
   };

@@ -6,7 +6,8 @@
      app    {name}              buka app dari Start Menu
      text   {text}              taip teks di tetingkap aktif
      keys   {keys}              tekan kekunci (format SendKeys, contoh ^s = Ctrl+S)
-     claude {prompt}            minta Claude Code buat sesuatu, jawapan dihantar ke MatLex
+     ai     {prompt, engine?}   minta AI (ChatGPT lalai, atau Claude) buat sesuatu, jawapan dibacakan MatLex
+     claude {prompt}            sama, sentiasa Claude (jenis lama)
      multi  {steps:[action..]}  beberapa tindakan berturut-turut */
 'use strict';
 

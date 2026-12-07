@@ -43,7 +43,7 @@
     async press(b) {
       if (!b) return { ok: false };
       L.sound.chirp('tap');
-      if (b.id.startsWith('matlex:')) return local(b.id.slice(6));
+      if (b.id.startsWith('matlex:')) return local(b.id.slice('matlex:'.length));
       if (!L.link.connected) { L.ui.toast('Hub PC tidak bersambung'); return { ok: false, error: 'hub' }; }
       try { const r = await L.link.request('deck', { id: b.id }, 20000); if (r.text) L.ui.toast(r.text); return { ok: true, result: r.text || 'done' }; }
       catch (e) { L.ui.toast(e.friendly || 'Gagal'); return { ok: false, error: e.friendly || e.message }; }
@@ -61,8 +61,8 @@
       case 'meeting': L.ui.show('meeting'); return { ok: true };
       case 'apps': L.ui.show('apps'); return { ok: true };
       case 'clock': L.ui.show('clock'); return { ok: true };
-      case 'look': L.app.ask('MatLex, ini apa?', 'voice'); return { ok: true };
-      case 'style': { const order = ['minimal', 'hud', 'pixel']; L.S.look = order[(order.indexOf(L.S.look) + 1) % 3]; L.save(); L.ui.applyLook(); return { ok: true }; }
+      case 'look': L.app.ask((L.S.botName || 'MatLex') + ', ini apa?', 'voice'); return { ok: true };
+      case 'style': { const order = ['matlex', 'minimal', 'hud', 'pixel']; L.S.look = order[(order.indexOf(L.S.look) + 1) % order.length]; L.save(); L.ui.applyLook(); return { ok: true }; }
     }
     return { ok: false };
   }

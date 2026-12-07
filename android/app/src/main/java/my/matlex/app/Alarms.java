@@ -16,6 +16,7 @@ import java.util.Iterator;
 /** Alarm & reminder yang tetap berbunyi walaupun app ditutup. Disimpan supaya dijadual semula selepas phone dihidupkan. */
 final class Alarms {
     static final String CHANNEL = "matlex_alarm";
+    static final String CHANNEL_RING = "matlex_alarm_ring";   // alarm & timer: bunyi alarm berulang
     private Alarms() {}
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("matlex_alarms", Context.MODE_PRIVATE); }
@@ -64,6 +65,13 @@ final class Alarms {
         if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Alarm & peringatan MatLex", NotificationManager.IMPORTANCE_HIGH);
             ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        }
+        if (nm != null && nm.getNotificationChannel(CHANNEL_RING) == null) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL_RING, "Alarm & timer MatLex (berdering)", NotificationManager.IMPORTANCE_HIGH);
+            ch.enableVibration(true);
+            ch.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             nm.createNotificationChannel(ch);
         }
     }

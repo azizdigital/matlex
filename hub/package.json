@@ -11,7 +11,7 @@
     "setup-claude": "node bin/setup-claude.js",
     "mcp": "node mcp/matlex-mcp.js",
     "check": "node bin/check.js",
-    "test": "node test/server.test.js && node test/whisper.test.js && node test/codex.test.js",
+    "test": "node test/server.test.js && node test/whisper.test.js && node test/codex.test.js && node test/static.test.js",
     "dist": "electron-builder --win nsis portable --x64",
     "dist:dir": "electron-builder --dir"
   },

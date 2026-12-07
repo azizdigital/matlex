@@ -114,13 +114,14 @@ function buildTray() {
 async function showSplash(done) {
   let finished = false; const end = () => { if (!finished) { finished = true; done(); } };
   try {
-    const cfg = config.get(), n = await net.summary(cfg), cs = await claude.status(), ws = whisper.status();
+    const cfg = config.get(), n = await net.summary(cfg), cs = await claude.status(), cx = await codex.status(), ws = whisper.status();
     const skillCount = require('./src/skills').list().length;
     const lines = [
       ['Secure link', `TLS · PORT ${cfg.port}`],
       ['Network guard', n.hotspotOn ? 'PC HOTSPOT' : n.trusted ? 'TRUSTED WIFI' : 'USB ONLY', n.hotspotOn || n.trusted ? 'ok' : 'warn'],
       ['PC control', pc.supported ? 'ONLINE' : 'UNSUPPORTED', pc.supported ? 'ok' : 'warn'],
-      ['Claude Code', cs.installed ? 'READY' : 'NOT FOUND', cs.installed ? 'ok' : 'warn'],
+      ['ChatGPT (Codex)', cx.installed ? (cx.loggedIn ? 'READY' : 'SIGN IN') : 'NOT FOUND', cx.installed && cx.loggedIn ? 'ok' : 'warn'],
+      ['Claude Code', cs.installed ? 'READY' : 'OFF', cs.installed ? 'ok' : 'off'],
       ['Claude skills', `${skillCount} LOADED`, skillCount ? 'ok' : 'off'],
       ['Whisper engine', ws.bin && ws.modelReady ? 'READY' : 'NOT INSTALLED', ws.bin && ws.modelReady ? 'ok' : 'off'],
       ['Memory core', `${(cfg.memory.facts || []).length} RECORDS`],

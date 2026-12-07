@@ -32,9 +32,7 @@ class SpeechHelper {
         if (!p.getBoolean("wakeMuted", false)) return;
         AudioManager a = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         try {
-            a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-            a.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0);
-            a.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0);
+            a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);   // hanya MUSIC disenyapkan (SYSTEM/NOTIFICATION menukar mod dering)
         } catch (Exception ignored) {}
         p.edit().putBoolean("wakeMuted", false).commit();
     }
@@ -124,7 +122,7 @@ class SpeechHelper {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0);
             /* STREAM_SYSTEM/NOTIFICATION tidak lagi disenyapkan: pada Android ia menukar mod dering phone (senyap/getar) */
             muted = on;
-            act.getSharedPreferences("matlex", Context.MODE_PRIVATE).edit().putBoolean("wakeMuted", on).apply();
+            act.getSharedPreferences("matlex", Context.MODE_PRIVATE).edit().putBoolean("wakeMuted", on).commit();
         } catch (Exception ignored) {}
     }
 

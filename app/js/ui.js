@@ -29,6 +29,8 @@
       document.title = L.S.botName;
       /* label gaya HUD: ikut bahasa & nama robot (dulu tetap 'ANDA ›' / 'MATLEX ›' dalam CSS) */
       $('userText').dataset.who = L.t('ANDA'); $('botText').dataset.who = String(L.S.botName || 'MatLex').toUpperCase();
+      /* warna mata pilihan pemilik juga mewarnai butang, jam & tema */
+      if (L.S.eyeColor) document.body.style.setProperty('--eye', L.S.eyeColor); else document.body.style.removeProperty('--eye');
       /* tema CSS ikut gaya semasa (gaya ikut masa) */
     },
     show(name) {
@@ -128,6 +130,8 @@
       $('appList').innerHTML = apps.map((a, i) => `<button class="app-card" data-i="${i}"><b>${L.esc(a.name)}</b><span>${L.esc(a.desc ? L.t(a.desc) : a.url)}</span></button>`).join('');
     },
     openApp(app) {
+      /* APK: app luar dibuka dalam pelayar, bukan dalam iframe (jambatan native MatLex ada di setiap frame WebView) */
+      if (L.native && L.native.openExternal) { L.native.openExternal(app.url); return; }
       $('appTitle').textContent = app.name; $('appFrame').src = app.url; $('appViewer').hidden = false;
       U.show('home'); L.emit('appOpen', app);
     },
@@ -145,7 +149,9 @@
       $('meetBtn').textContent = on ? 'Henti dan simpan' : 'Mula rakam';
       $('meetBtn').className = 'pill-btn' + (on ? ' danger' : '');
       let hint;
-      if (on) hint = cur.mode === 'hub' && cur.hubOk ? 'Transkrip: Whisper di PC' : 'Rakam sahaja · transkrip bila PC bersambung';
+      if (on) hint = cur.mode === 'hub' && cur.hubOk ? 'Transkrip: Whisper di PC'
+        : cur.mode === 'hub' && L.link.connected ? 'PC terputus seketika: transkrip penuh dibuat selepas mesyuarat tamat'
+        : 'Rakam sahaja · transkrip bila PC bersambung';
       else hint = L.link.connected ? 'Transkrip oleh Whisper di PC' : 'PC tak bersambung: rakaman disimpan dalam phone dan dihantar kemudian';
       $('meetHint').textContent = hint;
       const list = L.meeting.list();
@@ -179,9 +185,12 @@
   $('qiblaClose').addEventListener('click', () => L.qibla.close());
   $('menu').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) U.show(g.dataset.go); });
   $('deckTabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { deckPage = +t.dataset.i; U.renderDeck(); } });
-  let holdTimer = 0, holdFired = false;
+  let holdTimer = 0, holdFired = false, holdX = 0, holdY = 0;
+  /* jari bergerak (tatal) atau dibatalkan: jangan tekan butang "tahan" (tindakan berisiko) */
+  ['pointercancel', 'pointerleave'].forEach(ev => $('deckGrid').addEventListener(ev, () => clearTimeout(holdTimer)));
+  $('deckGrid').addEventListener('pointermove', e => { if (Math.abs(e.clientX - holdX) > 10 || Math.abs(e.clientY - holdY) > 10) clearTimeout(holdTimer); });
   $('deckGrid').addEventListener('pointerdown', e => {
-    const b = e.target.closest('.deck-btn'); if (!b) return; holdFired = false;
+    const b = e.target.closest('.deck-btn'); if (!b) return; holdFired = false; holdX = e.clientX; holdY = e.clientY;
     const btn = L.deck.all().find(x => x.id === b.dataset.id);
     if (btn && btn.hold) holdTimer = setTimeout(() => { holdFired = true; L.deck.press(btn); }, 700);
   });
@@ -210,7 +219,7 @@
     const it = e.target.closest('.meet-item'); if (!it) return;
     const id = it.dataset.mid, act = e.target.dataset && e.target.dataset.act;
     meetSel = id;
-    if (act === 'send') L.meeting.uploadPending();
+    if (act === 'send') L.meeting.retry(id);
     if (act === 'del') {
       const m = L.meeting.get(id);
       const q = m && m.status !== 'saved' ? 'Rakaman ini belum disimpan di PC. Padam juga?' : 'Padam rakaman ini dari phone?';

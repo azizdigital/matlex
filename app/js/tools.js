@@ -7,6 +7,12 @@
   const obj = (props, required) => ({ type: 'OBJECT', properties: props, required: required || [] });
   const needHub = () => ({ ok: false, error: 'Hub PC tidak bersambung. Hidupkan MatLex Hub di PC dan sambung melalui hotspot/USB.' });
 
+  /* kawalan PC: senarai putih; arahan yang boleh merosakkan atau membocorkan data perlu "Ya" pemilik */
+  const PC_SAFE = ['lock', 'volume_up', 'volume_down', 'mute', 'mic_mute', 'mic_unmute', 'play_pause', 'next', 'prev', 'screenshot'];
+  const PC_CONFIRM = ['open_app', 'open_url', 'type_text', 'shutdown', 'restart'];
+  /* phone berkunci (MatLex boleh dipapar atas skrin kunci untuk alarm): tiada tindakan berisiko */
+  const locked = () => { try { return !!(L.native && L.native.isLocked && L.native.isLocked()); } catch (e) { return false; } };
+  const lockedErr = () => { L.ui.toast('Buka kunci phone dulu'); return { ok: false, error: 'Phone berkunci: buka kunci dahulu' }; };
   const engineFor = (ctx) => (ctx && ctx.engine) || (L.S.aiEngine === 'claude' ? 'claude' : 'chatgpt');
   const apps = () => (L.link && L.link.apps) || window.MATLEX_APPS || [];
   function findApp(name) {
@@ -73,7 +79,12 @@
       parameters: obj({ command: S('STRING', 'command'), arg: S('STRING', 'argument') }, ['command']),
       run: async a => {
         if (!L.link.connected) return needHub();
-        if (['shutdown', 'restart'].includes(a.command) && !(await L.ui.confirm(`${a.command === 'shutdown' ? 'Tutup' : 'Restart'} PC sekarang?`, true))) return { ok: false, error: 'Dibatalkan oleh pemilik' };
+        if (!PC_SAFE.includes(a.command) && !PC_CONFIRM.includes(a.command)) return { ok: false, error: 'Arahan PC tidak dibenarkan: ' + a.command };
+        if (PC_CONFIRM.includes(a.command)) {
+          if (locked()) return lockedErr();
+          const what = { shutdown: 'Tutup PC sekarang?', restart: 'Restart PC sekarang?', type_text: `Taip di PC: "${String(a.arg || '').slice(0, 200)}"?`, open_url: `Buka di PC: ${String(a.arg || '').slice(0, 200)}?`, open_app: `Buka di PC: ${String(a.arg || '').slice(0, 120)}?` }[a.command];
+          if (!(await L.ui.confirm(what, true))) return { ok: false, error: 'Dibatalkan oleh pemilik' };
+        }
         try { const r = await L.link.request('pc', { cmd: a.command, arg: a.arg || '' }, 30000); return { ok: true, result: r.text || 'done' }; }
         catch (e) { return { ok: false, error: e.friendly || e.message }; }
       } },
@@ -84,6 +95,7 @@
       parameters: obj({ to: S('STRING', 'recipient email'), subject: S('STRING', 'subject'), body: S('STRING', 'body') }, ['to', 'subject', 'body']),
       run: async a => {
         if (!L.link.connected) return needHub();
+        if (locked()) return lockedErr();
         const ok = await L.ui.confirm(`Hantar emel kepada ${a.to}?\n\nSubjek: ${a.subject}\n\n${a.body}`, true);
         if (!ok) return { ok: false, error: 'Pemilik tak setuju; emel tidak dihantar' };
         try { await L.link.request('email', { to: a.to, subject: a.subject, body: a.body }, 60000); return { ok: true, sent: true }; }
@@ -107,6 +119,7 @@
         L.ui.toast(`${who} sedang ubah ${app.name}…`);
         try {
           const r = await L.link.request('dev', { repo: app.repo, task: a.task, engine }, 15 * 60000);
+          if (locked()) return Object.assign(lockedErr(), { changed: true });
           const ok = await L.ui.confirm(`${who} siap ubah ${app.name}:\n\n${(r.text || '').slice(0, 600)}\n\nPush ke GitHub sekarang?`, true);
           if (!ok) return { ok: true, pushed: false, summary: r.text };
           const p = await L.link.request('devPush', { repo: app.repo, devId: r.devId }, 120000);
@@ -127,7 +140,11 @@
       run: async a => L.meeting ? (a.action === 'stop' ? L.meeting.stop() : L.meeting.start(a.title)) : { ok: false } },
     { name: 'schedule_job', description: 'Schedule recurring work for the AI on the PC (the engine answering now), e.g. "every weekday 08:00 summarise tech news". when like "daily 08:00" or "weekdays 08:00".',
       parameters: obj({ when: S('STRING', 'daily HH:MM | weekdays HH:MM | weekly <day> HH:MM'), prompt: S('STRING', 'what to do') }, ['when', 'prompt']),
-      run: async (a, ctx) => { if (!L.link.connected) return needHub(); try { const r = await L.link.request('job', { op: 'add', when: a.when, prompt: a.prompt, engine: engineFor(ctx) }); return { ok: true, id: r.id }; } catch (e) { return { ok: false, error: e.message }; } } }
+      run: async (a, ctx) => {
+        if (!L.link.connected) return needHub();
+        if (!(await L.ui.confirm(`Jadualkan kerja (${a.when}): ${String(a.prompt || '').slice(0, 160)}?`, true))) return { ok: false, error: 'Dibatalkan oleh pemilik' };
+        try { const r = await L.link.request('job', { op: 'add', when: a.when, prompt: a.prompt, engine: engineFor(ctx) }); return { ok: true, id: r.id }; } catch (e) { return { ok: false, error: e.message }; }
+      } }
   ];
 
   L.tools = {

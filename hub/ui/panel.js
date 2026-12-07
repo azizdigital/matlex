@@ -77,7 +77,7 @@ async function loadStatus() {
   $('stNetNote').textContent = n.trusted || n.hotspotOn ? 'Phone boleh bersambung' : 'Hanya hotspot PC / USB diterima';
   const cx = status.codex || {};
   $('stClaude').textContent = cx.installed && cx.loggedIn ? 'ChatGPT sedia' : 'Belum';
-  $('stClaudeNote').textContent = cx.installed ? (cx.loggedIn ? 'Claude: ' + (status.claude.installed ? 'ada' : 'tiada') : 'Log masuk ChatGPT di tab Otak AI') : 'Pasang ChatGPT di tab Otak AI';
+  $('stClaudeNote').textContent = cx.installed ? (cx.loggedIn ? (status.claude.installed ? 'Claude ada' : 'Claude tiada') : 'Log masuk ChatGPT di tab Otak AI') : 'Pasang ChatGPT di tab Otak AI';
   renderClients(status.clients);
   const ck = [
     [status.pcSupported && status.pcReady, status.pcSupported ? (status.pcReady ? 'Kawalan PC sedia' : 'Kawalan PC sedang bermula…') : 'Kawalan PC hanya untuk Windows'],
@@ -213,14 +213,17 @@ async function loadCodex(force) {
   if (!cfg) cfg = await safe(() => call('config'));
   const s = await safe(() => call('codex:status'));
   $('codexStatus').innerHTML = !s || !s.installed ? '○ ChatGPT (Codex CLI) belum dipasang di PC ini.'
-    : `<span class="dot" style="display:inline-block"></span> Codex ${esc(s.version)} · ${s.loggedIn ? 'log masuk ✓' : '<b>belum log masuk</b>'} <span class="small muted">${esc(s.loggedIn ? (s.account || '') : '')}</span>`;
+    : `<span class="dot" style="display:inline-block"></span> <span data-noi18n>${esc(s.version)}</span> · <span>${s.loggedIn ? 'log masuk ✓' : '<b>belum log masuk</b>'}</span> <span class="small muted" data-noi18n>${esc(s.loggedIn ? (s.account || '') : '')}</span>`;
   $('codexSearch').checked = !cfg.codex || cfg.codex.search !== false;
+  $('codexEnabled').checked = !cfg.codex || cfg.codex.enabled !== false;
+  $('codexModel').value = (cfg.codex && cfg.codex.model) || '';
   const a = cfg.ai || {}; $('aiMinutes').value = a.minutesEngine || 'chatgpt'; $('aiDeck').value = a.engine || 'chatgpt';
 }
 $('btnCodexInstall').onclick = () => safe(() => call('codex:install'), 'Tetingkap pemasangan dibuka');
 $('btnCodexLogin').onclick = () => safe(() => call('codex:login'), 'Log masuk dalam pelayar yang dibuka');
 $('btnCodexRecheck').onclick = () => { loadCodex(true); loadStatus(); };
-$('codexSearch').onchange = async () => { cfg.codex = Object.assign({}, cfg.codex, { search: $('codexSearch').checked }); await safe(() => call('setConfig', { codex: cfg.codex }), 'Disimpan'); };
+const saveCodex = async () => { cfg.codex = Object.assign({}, cfg.codex, { search: $('codexSearch').checked, enabled: $('codexEnabled').checked, model: $('codexModel').value.trim().slice(0, 60) }); await safe(() => call('setConfig', { codex: cfg.codex }), 'Disimpan'); };
+$('codexSearch').onchange = saveCodex; $('codexEnabled').onchange = saveCodex; $('codexModel').onchange = saveCodex;
 const saveAi = async () => { cfg.ai = Object.assign({}, cfg.ai, { minutesEngine: $('aiMinutes').value, engine: $('aiDeck').value }); await safe(() => call('setConfig', { ai: cfg.ai }), 'Disimpan'); };
 $('aiMinutes').onchange = saveAi; $('aiDeck').onchange = saveAi;
 $('btnCodexAsk').onclick = async () => {

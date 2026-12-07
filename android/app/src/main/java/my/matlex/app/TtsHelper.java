@@ -39,10 +39,10 @@ class TtsHelper {
     void setVoice(String engine, String en) {
         this.engine = engine == null ? "matlex" : engine; this.enVoice = en == null ? "en_male" : en;
         voice.setEnVoice(this.enVoice);
+        voice.setWanted("matlex".equals(this.engine));
         if ("matlex".equals(this.engine)) voice.preload(this.enVoice.equals("en_female") ? "en_female" : "en_male");
     }
 
-    void setBusy(boolean busy) { voice.setPaused(busy); if (busy) voice.stop(); }
 
     boolean offlineAvailable() { return voice.available(); }
     String voiceStatus() { return voice.status(); }

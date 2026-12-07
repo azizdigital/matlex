@@ -5,8 +5,11 @@ on:
     branches: [main, 'wip/**']
     paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js', '.github/workflows/hub.yml']
   pull_request:
-    paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js']
+    paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js', '.github/workflows/hub.yml']
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   server:
@@ -27,7 +30,7 @@ jobs:
       - name: Semak sintaks
         working-directory: hub
         run: |
-          for f in main.js preload-*.js src/*.js mcp/*.js bin/*.js ui/panel.js test/*.js; do node --check "$f"; done
+          for f in main.js preload-*.js src/*.js mcp/*.js bin/*.js ui/*.js test/*.js; do node --check "$f"; done
       - name: Ujian
         working-directory: hub
         run: npm test

@@ -3,15 +3,16 @@ name: Bina APK MatLex
 on:
   push:
     branches: [main, 'wip/**']
-    paths: ['android/**', 'app/**', 'scripts/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'app/**', 'scripts/kws/**', 'scripts/vendor-mediapipe.sh', '.github/workflows/android.yml']
+# JANGAN namakan semula fail ini: versionCode APK = run_number workflow ini (bermula semula jika fail baharu).
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# satu binaan pada satu masa: run lama tidak boleh menjadi "Latest" selepas run baharu
+# satu binaan pada satu masa bagi setiap cabang: run main tidak dibatalkan oleh push wip
 concurrency:
-  group: android-release
+  group: android-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +28,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+
+      - name: Semak JS app & bank offline (sebelum bina)
+        run: |
+          for f in app/js/*.js app/js/qa/*.js app/sw.js; do node --check "$f"; done
+          node scripts/test-offline-qa.js
 
       - name: sherpa-onnx (pustaka native untuk wake word; suara offline dimuat turun dalam app)
         run: |
@@ -77,8 +83,10 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk MatLex.apk
           echo "Pustaka native dalam APK:"; unzip -l MatLex.apk | grep -E 'lib/arm64-v8a/.*\.so' || true
           unzip -l MatLex.apk | grep 'lib/arm64-v8a/libsherpa-onnx-jni.so' > /dev/null || { echo "::error::libsherpa-onnx-jni.so tiada dalam APK"; exit 1; }
-          LIBS=$(dirname "$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/libsherpa-onnx-jni.so | head -1)")
-          for need in $(readelf -d "$LIBS/libsherpa-onnx-jni.so" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+          unzip -p MatLex.apk lib/arm64-v8a/libsherpa-onnx-jni.so > /tmp/jni.so
+          NEEDS=$(readelf -d /tmp/jni.so | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')
+          [ -n "$NEEDS" ] || { echo "::error::readelf tidak dapat membaca libsherpa-onnx-jni.so"; exit 1; }
+          for need in $NEEDS; do
             case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l MatLex.apk | grep "lib/arm64-v8a/$need" || { echo "::error::libsherpa-onnx-jni.so perlukan $need tetapi tiada dalam APK"; exit 1; } ;; esac
           done
           for f in voices/kws/encoder.onnx voices/kws/decoder.onnx voices/kws/joiner.onnx voices/kws/tokens.txt voices/kws/keywords.txt voices/kws/probe.txt; do
@@ -106,6 +114,7 @@ jobs:
           name: MatLex 1.0.${{ github.run_number }}
           body: |
             APK MatLex untuk Android 8 ke atas (arm64). Muat turun `MatLex.apk` di phone dan pasang.
-            MatLex Hub PC: folder `hub/` dalam repo (`Mula MatLex Hub.cmd`, atau npm install + npm start).
+            MatLex Hub PC: muat turun MatLex-Hub-Setup.exe dari https://github.com/azizdigital/matlex/releases/tag/hub
+            Panduan penuh: README repo.
           files: MatLex.apk
           make_latest: true

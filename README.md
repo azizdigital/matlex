@@ -7,7 +7,7 @@
 MatLex ialah robot teman di phone Android: mata menyala seperti logo, berbual dalam BM dan English, waktu solat dan kiblat, peringatan, kamera "ini apa?", stream deck dan rakam mesyuarat. Otaknya ialah **ChatGPT** (lalai) atau **Claude**, kedua-duanya berjalan di PC melalui **MatLex Hub** dengan akaun langganan awak sendiri. Tiada kunci API.
 
 ```
-Phone (APK MatLex, ~36 MB)     ──wss + sijil dipin──►   MatLex Hub (PC Windows, Electron)
+Phone (APK MatLex, ~55 MB)     ──wss + sijil dipin──►   MatLex Hub (PC Windows, Electron)
   mata, wake word "MatLex"                               ChatGPT (Codex CLI, akaun ChatGPT)
   dengar: Google; suara: Google / offline               Claude (Claude Code, pelan Pro)
   solat, kiblat, alarm, bank 250 jawapan offline         kawalan PC, stream deck, OBS, Gmail
@@ -26,13 +26,14 @@ MatLex guna **kunci yang sama dengan Lekir** (`android/signing/matlex.jks.enc` =
 
 1. GitHub repo matlex › **Settings › Secrets and variables › Actions › New repository secret**.
 2. Name: `MATLEX_SIGN_PASS`. Secret: **kata laluan tandatangan yang sama dengan Lekir** (`LEKIR_SIGN_PASS`).
-3. Tab **Actions › Bina APK MatLex › Run workflow** (atau push apa-apa ke `main`). APK bertandatangan terbit di Releases.
+3. Tab **Actions › Bina APK MatLex › Run workflow**, pilih cabang **main**, Run workflow. APK bertandatangan terbit di Releases (±5 minit).
+4. (Disyorkan) Settings › General › Default branch: tukar ke **main**.
 
-> Jangan jalankan workflow *Jana kunci tandatangan APK* kecuali mahu kunci baharu: APK dengan kunci lain tidak boleh dipasang atas versi lama.
+> Jangan jalankan workflow *Jana kunci tandatangan APK*: kunci sudah ada (sama dengan Lekir). Workflow itu hanya untuk mengganti kunci dan menolak jalan tanpa `GANTI-KUNCI`.
 
 ## 1. Pasang MatLex di phone (Android 8+, arm64, contoh Huawei P30)
 
-1. Di phone, buka **https://github.com/azizdigital/matlex/releases/latest** dan muat turun **MatLex.apk**.
+1. Di phone, buka **https://github.com/azizdigital/matlex/releases/latest/download/MatLex.apk** (muat turun terus). Sandaran: https://github.com/azizdigital/matlex/releases, cari *MatLex 1.0.x*.
 2. Buka fail itu. Benarkan *Pasang app tidak diketahui* untuk pelayar/Files bila ditanya.
 3. Buka MatLex dan ikut langkah persediaan (bahasa, nama, rupa mata, bandar, pair PC, kebenaran).
 4. **Huawei P30:** Settings › Battery › App launch › MatLex › *Manage manually*, hidupkan ketiga-tiga suis. Tanpa ini EMUI mematikan MatLex dan alarm.
@@ -126,6 +127,6 @@ Phone merakam. **Whisper di Hub PC** buat transkrip (Panel › Mesyuarat › *Pa
 | `hub/` | MatLex Hub (Electron): pelayan, ChatGPT (Codex), Claude Code, Whisper, kawalan PC, panel |
 | `docs/` | [Protokol](docs/PROTOCOL.md), [masalah biasa](docs/TROUBLESHOOTING.md) |
 
-CI: `android.yml` (APK, terbit di Releases dari `main`), `voices.yml` (pek suara offline, release `voices-v1`), `kws-test.yml`, `tts-test.yml`, `hub.yml`, `whisper-windows.yml` (whisper.cpp untuk Hub, release `whisper-win`).
+CI: `android.yml` (APK, terbit di Releases dari `main`; jangan namakan semula, versionCode = nombor run), `hub-dist.yml` (installer Hub, release `hub`), `voices.yml` (pek suara offline, release `voices-v1`), `whisper-windows.yml` (whisper.cpp untuk Hub, release `whisper-win`), `hub.yml`, `kws-test.yml`, `tts-test.yml` (ujian), `signing-key.yml` (ganti kunci sahaja). Release `hub`, `voices-v1` dan `whisper-win` ialah prerelease supaya *Latest* sentiasa APK.
 
 Lesen komponen luar: [THIRD_PARTY.md](THIRD_PARTY.md).

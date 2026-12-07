@@ -19,8 +19,8 @@ import okhttp3.WebSocketListener;
 /** Sambungan ke MatLex Hub: WebSocket berenkripsi (wss), sijil hub dipin ikut cap jari SHA-256 dari QR. */
 class LinkClient {
     private final MainActivity act;
-    private WebSocket ws;
-    private int attempt = 0;
+    private volatile WebSocket ws;
+    private volatile int attempt = 0;
     private volatile boolean open = false, closedByUser = false;
     private volatile boolean pinFailed = false;
 

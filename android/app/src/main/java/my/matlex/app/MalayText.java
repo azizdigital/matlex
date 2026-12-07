@@ -53,16 +53,17 @@ final class MalayText {
         String t = text == null ? "" : text;
         t = replace(t, MONEY, m -> {
             String v = m.group(1).replace(",", ""); int dot = v.indexOf('.');
+            if (v.replace(".", "").length() > 12) return digits(v) + " ringgit";
             if (dot < 0) return words(Long.parseLong(v)) + " ringgit";
             String c = (v.substring(dot + 1) + "00").substring(0, 2); long sen = Long.parseLong(c);
             return words(Long.parseLong(v.substring(0, dot).isEmpty() ? "0" : v.substring(0, dot))) + " ringgit" + (sen > 0 ? " " + words(sen) + " sen" : "");
         });
         t = replace(t, PCT, m -> num(m.group(1)) + " peratus");   // sebelum masa: "3.75%" bukan pukul 3:75
         t = replace(t, DEG, m -> num(m.group(1)) + " darjah");
-        t = replace(t, VERSION, m -> String.join(" titik ", java.util.Arrays.stream(m.group().split("\\.")).map(x -> words(Long.parseLong(x))).toArray(String[]::new)));
+        t = replace(t, VERSION, m -> String.join(" titik ", java.util.Arrays.stream(m.group().split("\\.")).map(x -> x.length() > 12 ? digits(x) : words(Long.parseLong(x))).toArray(String[]::new)));
         t = replace(t, TIME, m -> { String hs = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(5), ms = m.group(2) != null ? m.group(2) : m.group(4) != null ? m.group(4) : m.group(6);
             int h = Integer.parseInt(hs), mi = Integer.parseInt(ms); return words(h) + (mi == 0 ? "" : mi == 30 ? " setengah" : mi < 10 ? " kosong " + D[mi] : " " + words(mi)); });
-        t = replace(t, ORD, m -> "ke" + words(Long.parseLong(m.group(1))));
+        t = replace(t, ORD, m -> m.group(1).length() > 12 ? m.group() : "ke" + words(Long.parseLong(m.group(1))));
         t = replace(t, NUM, m -> num(m.group()));
         t = t.replace("&", " dan ").replace("+", " tambah ").replace("=", " sama dengan ").replace("@", " di ");
         t = t.toLowerCase(Locale.ROOT).replace('’', '\'').replace('–', ',').replace('—', ',');

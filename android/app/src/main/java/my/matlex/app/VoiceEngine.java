@@ -52,7 +52,6 @@ class VoiceEngine {
     });
     private final Map<String, OfflineTts> loaded = new ConcurrentHashMap<>();
     private final Set<String> queued = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
-    private volatile boolean paused;      // Mod Live aktif: jangan guna CPU untuk muat model
     private volatile String wantEn = "en_male";
     private volatile Set<Character> msChars;
     private volatile int current = -1;
@@ -61,7 +60,9 @@ class VoiceEngine {
     private int trackRate, trackUsage;
     private volatile boolean dead = false;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable preloadLater = () -> { preload("ms"); preload(wantEn); };
+    private volatile boolean wanted = false;   // pemilik pilih suara offline (TtsHelper.setVoice); jika tidak, jangan muat model besar
+    private final Runnable preloadLater = () -> { if (!wanted) return; preload("ms"); preload(wantEn); };
+    void setWanted(boolean on) { wanted = on; }
 
     VoiceEngine(MainActivity act) {
         this.act = act; this.base = new File(act.getFilesDir(), "voices");
@@ -95,10 +96,12 @@ class VoiceEngine {
         new Thread(() -> {
             String cur = "";
             try {
+                org.json.JSONObject manifest = fetchManifest();
                 for (String raw : packsCsv.split(",")) {
                     String p = raw.trim(); cur = p;
                     if (p.isEmpty() || has(p) || !java.util.Arrays.asList(PACKS).contains(p)) continue;
-                    fetchPack(p);
+                    org.json.JSONObject m = manifest == null ? null : manifest.optJSONObject(p);
+                    fetchPack(p, m == null ? "" : m.optString("sha256", ""));
                     act.callJs("onVoiceDl", "packdone", p, 100);
                 }
                 act.callJs("onVoiceDl", "done", "", 100);
@@ -109,66 +112,101 @@ class VoiceEngine {
             } finally { downloading = false; }
         }, "matlex-voice-dl").start();
     }
-    void cancelDownload() { cancelDl = true; }
+    void cancelDownload() { cancelDl = true; okhttp3.Call c = curCall; if (c != null) c.cancel(); }
 
-    private void fetchPack(String p) throws Exception {
-        base.mkdirs();
-        File zip = new File(base, p + ".zip.part");
-        Request req = new Request.Builder().url(BASE_URL + "voice-" + p + ".zip").header("User-Agent", "MatLex").build();
+    /** voices.json dari release: {pek: {bytes, sha256}}; null jika tak dapat (muat turun tetap jalan tanpa semakan) */
+    private org.json.JSONObject fetchManifest() {
+        Request req = new Request.Builder().url(BASE_URL + "voices.json").header("User-Agent", "MatLex").build();
         try (Response res = http.newCall(req).execute()) {
-            if (!res.isSuccessful() || res.body() == null) throw new IllegalStateException("HTTP " + res.code());
-            long total = res.body().contentLength(), got = 0; int last = -1;
-            try (InputStream in = res.body().byteStream(); OutputStream out = new FileOutputStream(zip)) {
-                byte[] b = new byte[64 * 1024]; int n;
-                while ((n = in.read(b)) > 0) {
+            if (!res.isSuccessful() || res.body() == null) return null;
+            return new org.json.JSONObject(res.body().string());
+        } catch (Exception e) { Log.w(TAG, "voices.json: " + e); return null; }
+    }
+
+    private volatile okhttp3.Call curCall;   // untuk batal semasa menyambung/membaca
+    private static final java.util.Map<String, String[]> REQUIRED = new java.util.HashMap<>();
+    static {
+        REQUIRED.put("ms", new String[] { "ms/model.onnx", "ms/tokens.txt" });
+        REQUIRED.put("en_male", new String[] { "en_male/model.onnx", "en_male/tokens.txt" });
+        REQUIRED.put("en_female", new String[] { "en_female/model.onnx", "en_female/tokens.txt" });
+        REQUIRED.put("espeak", new String[] { "espeak-ng-data/phontab" });
+    }
+    private static String dirOf(String p) { return p.equals("espeak") ? "espeak-ng-data" : p; }
+
+    /* muat turun ke .zip.part → semak SHA-256 → ekstrak ke folder sementara → semak fail wajib → alih ke tempat → barulah tulis .ok */
+    private void fetchPack(String p, String sha256) throws Exception {
+        base.mkdirs();
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        File zip = new File(base, p + ".zip.part"), tmp = new File(base, p + ".tmp");
+        rm(tmp);
+        try {
+            Request req = new Request.Builder().url(BASE_URL + "voice-" + p + ".zip").header("User-Agent", "MatLex").build();
+            okhttp3.Call call = http.newCall(req); curCall = call;
+            if (cancelDl) throw new InterruptedException("dibatalkan");
+            try (Response res = call.execute()) {
+                if (!res.isSuccessful() || res.body() == null) throw new IllegalStateException("HTTP " + res.code());
+                long total = res.body().contentLength(), got = 0, lastMb = -1; int last = -1;
+                try (InputStream in = res.body().byteStream(); OutputStream out = new FileOutputStream(zip)) {
+                    byte[] b = new byte[64 * 1024]; int n;
+                    while ((n = in.read(b)) > 0) {
+                        if (cancelDl) throw new InterruptedException("dibatalkan");
+                        out.write(b, 0, n); md.update(b, 0, n); got += n;
+                        int pct = total > 0 ? (int) (got * 100 / total) : -1;
+                        long mb = got >> 20;
+                        if (pct != last || (total <= 0 && mb != lastMb)) { last = pct; lastMb = mb; act.callJs("onVoiceDl", "progress", p, pct, got, total); }
+                    }
+                }
+                if (total > 0 && got < total) throw new IllegalStateException("muat turun tidak lengkap");
+            } finally { curCall = null; }
+            if (!sha256.isEmpty()) {
+                StringBuilder hex = new StringBuilder(); for (byte x : md.digest()) hex.append(String.format("%02x", x));
+                if (!hex.toString().equalsIgnoreCase(sha256)) throw new IllegalStateException("fail suara rosak (semakan SHA-256 gagal), cuba lagi");
+            }
+            act.callJs("onVoiceDl", "extract", p, 0);
+            tmp.mkdirs();
+            File canon = tmp.getCanonicalFile();
+            try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
+                ZipEntry e; byte[] b = new byte[64 * 1024];
+                while ((e = z.getNextEntry()) != null) {
                     if (cancelDl) throw new InterruptedException("dibatalkan");
-                    out.write(b, 0, n); got += n;
-                    int pct = total > 0 ? (int) (got * 100 / total) : -1;
-                    if (pct != last) { last = pct; act.callJs("onVoiceDl", "progress", p, pct, got, total); }
+                    File f = new File(tmp, e.getName()).getCanonicalFile();
+                    if (!f.getPath().startsWith(canon.getPath() + File.separator)) throw new SecurityException("laluan zip tidak sah");
+                    if (e.isDirectory()) { f.mkdirs(); continue; }
+                    f.getParentFile().mkdirs();
+                    try (OutputStream out = new FileOutputStream(f)) { int n; while ((n = z.read(b)) > 0) out.write(b, 0, n); }
                 }
             }
-            if (total > 0 && got < total) throw new IllegalStateException("muat turun tidak lengkap");
-        }
-        act.callJs("onVoiceDl", "extract", p, 0);
-        File canon = base.getCanonicalFile();
-        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
-            ZipEntry e; byte[] b = new byte[64 * 1024];
-            while ((e = z.getNextEntry()) != null) {
-                File f = new File(base, e.getName()).getCanonicalFile();
-                if (!f.getPath().startsWith(canon.getPath() + File.separator)) throw new SecurityException("laluan zip tidak sah");
-                if (e.isDirectory()) { f.mkdirs(); continue; }
-                f.getParentFile().mkdirs();
-                try (OutputStream out = new FileOutputStream(f)) { int n; while ((n = z.read(b)) > 0) out.write(b, 0, n); }
-            }
-        } finally { zip.delete(); }
-        if (cancelDl) throw new InterruptedException("dibatalkan");
-        try (OutputStream o = new FileOutputStream(new File(base, p + ".ok"))) { o.write("1".getBytes("UTF-8")); }
+            for (String r : REQUIRED.get(p)) { File f = new File(tmp, r); if (!f.isFile() || f.length() == 0) throw new IllegalStateException("pek suara tidak lengkap: " + r); }
+            if (cancelDl) throw new InterruptedException("dibatalkan");
+            File dst = new File(base, dirOf(p));
+            rm(dst);
+            if (!new File(tmp, dirOf(p)).renameTo(dst)) throw new IllegalStateException("gagal menyimpan suara");
+            try (OutputStream o = new FileOutputStream(new File(base, p + ".ok"))) { o.write("1".getBytes("UTF-8")); }
+        } finally { zip.delete(); rm(tmp); }
     }
 
     /** padam pek dari phone */
     void delete(String p) {
         if (!java.util.Arrays.asList(PACKS).contains(p)) return;
-        if (downloading) { cancelDl = true; }   // muat turun yang sedang berjalan tidak akan menulis .ok selepas ini
+        if (downloading) cancelDownload();   // muat turun yang sedang berjalan tidak akan menulis .ok selepas ini
         OfflineTts t = loaded.remove(p);
         if (t != null) try { worker.submit(t::release); } catch (Exception ignored) {}
         if (p.equals("espeak")) for (String k : new String[] { "en_male", "en_female" }) { OfflineTts u = loaded.remove(k); if (u != null) try { worker.submit(u::release); } catch (Exception ignored) {} }
         new File(base, p + ".ok").delete();
-        rm(new File(base, p.equals("espeak") ? "espeak-ng-data" : p));
+        rm(new File(base, dirOf(p)));
+        new File(base, p + ".zip.part").delete(); rm(new File(base, p + ".tmp"));
     }
     private static void rm(File f) { File[] l = f.listFiles(); if (l != null) for (File c : l) rm(c); f.delete(); }
 
-    /** Mod Live aktif = jeda pemuatan model (CPU untuk audio Live). */
-    void setPaused(boolean p) { paused = p; }
 
     void setEnVoice(String en) { wantEn = "en_female".equals(en) ? "en_female" : "en_male"; }
 
-    /** muat model di latar (sekali); tunggu jika Mod Live aktif */
+    /** muat model di latar (sekali) */
     void preload(String key) {
         if (dead || !usable(key) || loaded.containsKey(key) || !queued.add(key)) return;
         /* activity mungkin sudah dimusnahkan (dibuka semula): executor ditutup → jangan ranapkan app */
         try { loader.submit(() -> {
             try {
-                while (paused) Thread.sleep(1000);
                 act.callJs("onTts", "loading", key);
                 load(key);
             } catch (Throwable e) { Log.w(TAG, "muat " + key + ": " + e); act.callJs("onTts", "loadfail", key); }
@@ -185,6 +223,8 @@ class VoiceEngine {
         }
         if (dead) { if (fallback != null) act.runOnUiThread(fallback); return; }
         stop = true; current = id;
+        AudioTrack t0 = track;   // ucapan baru memotong yang lama: kosongkan penimbal supaya "end" tidak dihantar awal
+        if (t0 != null) { try { t0.pause(); t0.flush(); } catch (Exception ignored) {} }
         try { worker.submit(() -> {
             if (current != id) return;
             stop = false;
@@ -245,8 +285,9 @@ class VoiceEngine {
         if (dead) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }   // activity dimusnahkan semasa memuat
         Log.i(TAG, "model " + key + " dimuat dalam " + (System.currentTimeMillis() - t0) + " ms");
         if (key.equals("ms")) msChars = readTokens(new File(base, "ms/tokens.txt"));
-        if (!usable(key)) { t.release(); return; }   // dipadam semasa dimuat
+        if (!usable(key)) { t.release(); throw new IllegalStateException("suara " + key + " dipadam semasa dimuat"); }
         loaded.put(key, t);
+        if (dead && loaded.remove(key) != null) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }
         act.callJs("onTts", "ready", key);
         return t;
     }

@@ -80,11 +80,11 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
                 if ("appassets.androidplatform.net".equals(u.getHost())) return false;
-                if (request.isForMainFrame()) {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
-                    return true;
+                /* laman luar TIDAK dibuka dalam WebView MatLex (jambatan AndroidBridge ada di setiap frame): buka dalam pelayar */
+                if (request.isForMainFrame() || request.hasGesture()) {
+                    if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 }
-                return false;
+                return true;
             }
             /* paparan MatLex mati (kehabisan memori / ranap): buka semula, jangan biar skrin beku */
             @Override
@@ -107,7 +107,10 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    /* hanya kebenaran yang DIMINTA (mic sahaja untuk Mod Live; dulu kamera pun diwajibkan) */
+                    /* hanya halaman MatLex sendiri boleh guna mic/kamera */
+                    Uri origin = request.getOrigin();
+                    if (origin == null || !"appassets.androidplatform.net".equals(origin.getHost())) { request.deny(); return; }
+                    /* hanya kebenaran yang DIMINTA (mic untuk dengar/mesyuarat, kamera untuk muka/"ini apa?") */
                     List<String> need = new ArrayList<>();
                     for (String r : request.getResources()) {
                         if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && !hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
@@ -201,8 +204,10 @@ public class MainActivity extends Activity {
         }
         String id = intent.getStringExtra("alarmId");
         if (id == null) return;
-        if (pageLoaded) callJs("onAlarm", id); else pendingAlarmId = id;
+        deliverAlarm(id);
     }
+    /** alarm untuk JS: tunggu halaman dimuat (selepas renderer dibuka semula, MatLexNative.onAlarm mungkin belum wujud) */
+    void deliverAlarm(String id) { runOnUiThread(() -> { if (pageLoaded) callJs("onAlarm", id); else pendingAlarmId = id; }); }
 
     /* ---------- panggil JS: MatLexNative.<fn>(args...) ---------- */
     void callJs(String fn, Object... args) {

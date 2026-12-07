@@ -2,7 +2,7 @@
 
 ## Phone
 
-**MatLex tak dengar "MatLex" / wake word berhenti.** Huawei: Settings › Battery › App launch › MatLex › Manage manually (hidupkan semua). Pastikan MatLex ada kebenaran mikrofon. Mod mikrofon boleh ditukar ke *Tekan untuk cakap sahaja* di Settings › Suara & Mod Live.
+**MatLex tak dengar "MatLex" / wake word berhenti.** Huawei: Settings › Battery › App launch › MatLex › Manage manually (hidupkan semua). Pastikan MatLex ada kebenaran mikrofon. Mod mikrofon boleh ditukar ke *Tekan untuk cakap sahaja* di Settings › Suara › Mikrofon.
 
 **Bunyi "tit" setiap kali MatLex mula dengar.** MatLex senyapkan bunyi itu secara automatik dalam mod wake word. Jika masih ada, Google app › Settings › Voice › matikan bunyi.
 
@@ -58,3 +58,7 @@
 
 - Phone: tetapan, ingatan dan sejarah sembang disimpan dalam app sahaja (Settings › Data › Padam sejarah sembang; ingatan boleh dilihat dan dipadam di skrin Ingatan).
 - PC: `%APPDATA%\MatLexHub` (tetapan, sijil, token, salinan repo, whisper) dan `Documents\MatLex` (mesyuarat, tangkapan skrin dalam `Pictures\MatLex`).
+
+**Transkrip mesyuarat gagal serta-merta di PC lama.** whisper.cpp untuk Hub memerlukan CPU dengan AVX2 (kebanyakan PC sejak 2013). Pada PC tanpa AVX2, transkrip tidak dapat dibuat; rakaman tetap disimpan dalam `Documents\MatLex\Mesyuarat`.
+
+**Release "Latest" bukan APK.** Pastikan rahsia `MATLEX_SIGN_PASS` sudah diset dan APK dibina dari cabang `main` (README langkah 0). Pautan terus: releases/latest/download/MatLex.apk.

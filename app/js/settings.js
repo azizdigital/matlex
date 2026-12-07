@@ -6,8 +6,8 @@
   const LOOKS = [['matlex', 'MatLex', '#030A1A', '#38C6FF'], ['minimal', 'Minimal', '#05070A', '#33E6FF'], ['hud', 'HUD', '#020703', '#8CFF1A'], ['pixel', 'Pixel', '#120E22', '#7CFFB2']];
 
   const f = {
-    text: (k, label, help, type = 'text') => `<div class="field"><label for="s-${k}">${label}</label><input id="s-${k}" data-k="${k}" type="${type}" value="${L.esc(L.S[k])}">${help ? `<small>${help}</small>` : ''}</div>`,
-    num: (k, label, help) => f.text(k, label, help, 'number'),
+    text: (k, label, help, type = 'text', attrs = '') => `<div class="field"><label for="s-${k}">${label}</label><input id="s-${k}" data-k="${k}" type="${type}" value="${L.esc(L.S[k])}"${attrs}>${help ? `<small>${help}</small>` : ''}</div>`,
+    num: (k, label, help, min, max, step) => f.text(k, label, help, 'number', (min != null ? ` min="${min}"` : '') + (max != null ? ` max="${max}"` : '') + (step != null ? ` step="${step}"` : '')),
     sel: (k, label, opts, help) => `<div class="field"><label for="s-${k}">${label}</label><select id="s-${k}" data-k="${k}">${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${L.esc(v)}" ${String(L.S[k]) === String(v) ? 'selected' : ''}>${L.esc(t)}</option>`; }).join('')}</select>${help ? `<small>${help}</small>` : ''}</div>`,
     sw: (k, label) => `<label class="switch">${label}<input type="checkbox" data-k="${k}" ${L.S[k] ? 'checked' : ''}></label>`,
     looks: () => `<div class="looks">${LOOKS.map(([v, t, bg, c]) => `<button class="look-opt ${L.S.look === v ? 'on' : ''}" data-pick="${v}" style="background:${bg};color:${c}">${t}</button>`).join('')}</div>`,
@@ -24,7 +24,7 @@
       ${f.sw('oledShift', 'Lindungi skrin OLED (anjak sedikit setiap 2 minit)')}
       ${f.sw('dimIdle', 'Malapkan skrin bila idle')}
       ${f.sw('nightSleep', 'Tidur waktu malam (11 malam – 6 pagi), skrin gelap')}
-      ${f.num('idleSec', 'Tunjuk jam selepas idle (saat)')}
+      ${f.num('idleSec', 'Tunjuk jam selepas idle (saat)', '', 10, 600, 5)}
       <h3>Identiti</h3>
       ${f.text('botName', 'Nama robot (juga wake word)')}
       ${f.text('userName', 'Nama awak')}
@@ -37,7 +37,7 @@
       ${isApk ? f.sel('voiceEngine', 'Suara', [['google', 'Enjin Android (Google)'], ['matlex', L.persona.offlineReady() ? 'Suara offline MatLex (BM + English)' : 'Suara offline MatLex (belum dimuat turun)']]) : ''}
       ${f.sel('micMode', 'Mikrofon', [['wake', 'Wake word (panggil nama)'], ['ptt', 'Tekan untuk cakap sahaja'], ['open', 'Dengar terus (tanpa nama)']])}
       ${isApk && L.stt.kwsAvailable() ? f.sel('wakeEngine', 'Enjin wake word', [['auto', 'Offline: dengar tanpa henti, tanpa internet'], ['google', 'Google (online)']]) : ''}
-      ${isApk && L.stt.kwsAvailable() && L.S.wakeEngine !== 'google' ? f.sel('wakeSens', 'Kepekaan wake word', [['low', 'Rendah (kurang salah dengar)'], ['mid', 'Sederhana'], ['high', 'Tinggi (lebih mudah dengar)']]) + f.btn('btnWakeCal', 'Ajar sebutan "MatLex" (1 minit)') + `<p class="note" id="wakeCalNote">${wakeNote()}</p><div id="wakeCalOut" class="note at-out" hidden></div>` : ''}
+      ${isApk && L.stt.kwsAvailable() && L.stt.wakeEngine() === 'offline' ? f.sel('wakeSens', 'Kepekaan wake word', [['low', 'Rendah (kurang salah dengar)'], ['mid', 'Sederhana'], ['high', 'Tinggi (lebih mudah dengar)']]) + f.btn('btnWakeCal', 'Ajar sebutan "MatLex" (1 minit)') + `<p class="note" id="wakeCalNote">${wakeNote()}</p><div id="wakeCalOut" class="note at-out" hidden></div>` : ''}
       ${isApk ? f.sel('audioRoute', 'Earbud Bluetooth', [['auto', 'Auto: mic + suara di earbud bila bersambung'], ['off', 'Matikan (ikut Android)']]) : ''}
       ${isApk ? f.sw('earbudTap', 'Tap earbud = panggil / hentikan MatLex') : ''}
       ${isApk ? `<p class="note" id="earbudNote">${earbudNote()}</p>` : ''}
@@ -45,10 +45,10 @@
         <p class="note">Suara MatLex tanpa internet (BM + English British). Dimuat turun sekali dalam app, bukan dalam APK.</p>
         ${f.sel('offlineEnVoice', 'Suara English', [['en_male', 'Lelaki (Alan)'], ['en_female', 'Perempuan (Jenny)']])}
         <p class="note" id="voiceDlNote">${voiceNote()}</p>
-        <div class="row-inline">${f.btn('btnVoiceDl', 'Muat turun suara offline')}${f.btn('btnVoiceCancel', 'Batal')}${f.btn('btnVoiceDel', 'Padam suara offline')}</div>` : ''}
+        <div class="row-inline" id="voiceBtns">${voiceBtns()}</div>` : ''}
       ${f.sel('lang', 'Bahasa dengar', [['ms-MY', 'Bahasa Melayu'], ['en-US', 'English']])}
-      ${f.num('rate', 'Kelajuan cakap (0.7 – 1.5)')}
-      ${f.num('pitch', 'Nada suara (0.6 – 2)')}
+      ${f.num('rate', 'Kelajuan cakap (0.7 – 1.5)', '', 0.7, 1.5, 0.05)}
+      ${f.num('pitch', 'Nada suara (0.6 – 2)', '', 0.6, 2, 0.05)}
       ${f.sw('followUp', 'Terus dengar selepas menjawab')}
       ${f.sw('speakTyped', 'Bercakap juga bila saya taip')}
       ${isApk ? f.btn('btnTtsSettings', 'Buka setting suara Android (TTS)') : ''}
@@ -61,13 +61,13 @@
       ${(() => { const Z = (L.solatKira && L.solatKira.ZON) || [], cur = L.S.prayerZoneManual ? L.S.prayerZone : '';
         const groups = [...new Set(Z.map(z => z[1]))].map(n => `<optgroup label="${L.esc(n)}">${Z.filter(z => z[1] === n).map(z => `<option value="${z[0]}" ${cur === z[0] ? 'selected' : ''}>${z[0]} · ${L.esc(z[2])}</option>`).join('')}</optgroup>`).join('');
         return `<div class="field"><label for="s-prayerZonePick">Zon JAKIM</label><select id="s-prayerZonePick" data-k="prayerZonePick"><option value="" ${cur ? '' : 'selected'}>Automatik ikut bandar${!cur && L.S.prayerZone ? ' (' + L.S.prayerZone + ')' : ''}</option>${groups}</select><small>MatLex guna waktu solat dalam phone (tanpa internet). Untuk data rasmi JAKIM sebulan, cakap \"MatLex, kemas kini waktu solat JAKIM\".</small></div>`; })()}
-      ${f.num('prayerBefore', 'Peringatan sebelum waktu (minit, 0 = tiada)')}
+      ${f.num('prayerBefore', 'Peringatan sebelum waktu (minit, 0 = tiada)', '', 0, 60, 1)}
       ${f.sw('azan', 'Mainkan azan bila masuk waktu')}
       <div class="row-inline"><label class="pill-btn ghost" style="display:flex;align-items:center">Pilih fail azan<input type="file" accept="audio/*" id="azanFile" hidden></label><label class="pill-btn ghost" style="display:flex;align-items:center">Fail azan Subuh<input type="file" accept="audio/*" id="azanSubuhFile" hidden></label></div>
       <small class="note">Guna rakaman azan yang awak ada hak untuk guna. Tanpa fail, MatLex bunyikan loceng lembut.</small>
       ${f.sw('brief', 'Briefing pagi (cuaca, solat, peringatan)')}
       <h3>Hub PC</h3>
-      <p class="note">${hub.token ? `Dipair dengan <b>${L.esc(hub.name || 'PC')}</b> · ${L.link.connected ? 'bersambung' : 'tidak bersambung'}` : 'Belum dipair dengan PC.'}</p>
+      <p class="note">${hub.token ? `Dipair dengan <b>${L.esc(hub.name || 'PC')}</b> · <span>${L.link.connected ? 'bersambung' : 'tidak bersambung'}</span>` : 'Belum dipair dengan PC.'}</p>
       ${L.electron ? `<p class="note">Ini muka MatLex di PC: bersambung terus ke Hub ini, tiada pairing diperlukan.</p>` : L.link.supported ? `<div class="row-inline">${f.btn('btnPair', hub.token ? 'Pair semula (imbas QR)' : 'Pair dengan PC (imbas QR)', '')}${hub.token ? f.btn('btnUnpair', 'Putuskan') : ''}</div>`
         : '<p class="note">Sambungan PC perlukan APK MatLex (Chrome sekat PWA daripada bercakap dengan alamat dalam rumah).</p>'}
       <h3>Mesyuarat</h3>
@@ -93,7 +93,7 @@
 
   function apply(k) {
     if (['look', 'lookByTime', 'eyeColor', 'botName'].includes(k)) L.ui.applyLook();   // botName: label, placeholder & tajuk
-    if (k === 'uiLang') { L.i18n.set(L.S.uiLang); render(); }
+    if (k === 'uiLang') { L.i18n.set(L.S.uiLang); L.ui.applyLook(); render(); }
     if (k === 'voiceEngine' || k === 'offlineEnVoice') L.persona.sync();
     if (k === 'voiceEngine' && L.S.voiceEngine === 'matlex' && !L.persona.offlineReady()) L.ui.toast('Muat turun suara offline dulu (bahagian Suara offline di bawah)');
     if (k === 'aiEngine') L.emit('aiEngine', L.S.aiEngine);
@@ -103,7 +103,7 @@
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
     if (k === 'micMode' || k === 'botName') L.app.resumeListening('settings');
     if (k === 'audioRoute' || k === 'earbudTap') L.earbud && L.earbud.sync();
-    if (k === 'wakeEngine') render();
+    if (k === 'wakeEngine' || k === 'botName') render();   // enjin wake word berkesan bergantung pada nama
   }
   function wakeNote() {
     const c = L.S.wakeCal;
@@ -117,20 +117,31 @@
   let dl = null;   // {pack, pct, got, total} semasa muat turun
   function voiceInfo() { try { return JSON.parse(L.native.voiceStatus() || '{}'); } catch (e) { return {}; } }
   const mb = n => Math.round((n || 0) / 1048576) + ' MB';
+  let wantSwitch = false;   // tukar ke suara offline bila muat turun siap (dibatalkan oleh "Padam")
+  /* semasa muat turun: hanya "Batal"; jika tidak: Muat turun (+ Padam jika ada fail) */
+  function voiceBtns() {
+    if (dl) return f.btn('btnVoiceCancel', 'Batal');
+    const s = voiceInfo(), any = ['ms', 'en_male', 'en_female', 'espeak'].some(k => s[k]) || (s.bytes || 0) > 0;
+    return f.btn('btnVoiceDl', 'Muat turun suara offline') + (any ? f.btn('btnVoiceDel', 'Padam suara offline') : '');
+  }
   function voiceNote() {
-    const s = voiceInfo();
     if (dl) return dl.pack === 'extract' ? L.t('Menyusun fail suara…') : `${L.t('Memuat turun')} ${L.t(PACK_NAME[dl.pack] || dl.pack)}: ${dl.pct >= 0 ? dl.pct + '%' : mb(dl.got)}${dl.total ? ' / ' + mb(dl.total) : ''}`;
+    const s = voiceInfo();
     const have = ['ms', 'en_male', 'en_female'].filter(k => s[k] && (k === 'ms' || s.espeak));
     if (!have.length) return L.t('Belum dimuat turun. Perlu WiFi, lebih kurang 170 MB.');
     return L.t('Ada dalam phone:') + ' ' + have.map(k => L.t(PACK_NAME[k])).join(', ') + ` · ${mb(s.bytes)}`;
   }
-  const setVoiceNote = () => { const n = document.getElementById('voiceDlNote'); if (n) n.textContent = voiceNote(); };
+  let dlBusy = null;   // nilai dl terakhir yang dilukis (butang hanya dilukis semula bila keadaan berubah)
+  const setVoiceNote = () => {
+    const n = document.getElementById('voiceDlNote'); if (n) n.textContent = voiceNote();
+    const b = document.getElementById('voiceBtns'); if (b && dlBusy !== !!dl) { dlBusy = !!dl; b.innerHTML = voiceBtns(); }
+  };
   window.MatLexNative.onVoiceDl = (type, pack, a, got, total) => {
     if (type === 'progress') dl = { pack, pct: a, got, total };
     else if (type === 'extract') dl = { pack: 'extract' };
     else if (type === 'packdone') dl = null;
-    else if (type === 'done') { dl = null; L.ui.toast('Suara offline sedia ✓'); if (L.S.voiceEngine !== 'matlex') { L.S.voiceEngine = 'matlex'; L.save(); L.persona.sync(); } if (!$('settingsBody').closest('[hidden]')) render(); }
-    else if (type === 'error' || type === 'cancelled') { dl = null; L.ui.toast(type === 'cancelled' ? 'Dibatalkan' : L.t('Muat turun suara gagal:') + ' ' + (a || '')); L.diag && L.diag.mark('suara offline: ' + type, pack + ' ' + (a || '')); }
+    else if (type === 'done') { dl = null; L.ui.toast('Suara offline sedia ✓'); if (wantSwitch && L.S.voiceEngine !== 'matlex') { L.S.voiceEngine = 'matlex'; L.save(); L.persona.sync(); } wantSwitch = false; if (L.ui.screen() === 'settings') render(); }
+    else if (type === 'error' || type === 'cancelled') { dl = null; wantSwitch = false; L.ui.toast(type === 'cancelled' ? 'Dibatalkan' : L.t('Muat turun suara gagal:') + ' ' + (a || '')); L.diag && L.diag.mark('suara offline: ' + type, pack + ' ' + (a || '')); }
     setVoiceNote();
   };
 
@@ -167,11 +178,12 @@
       if (!L.online()) { L.ui.toast('Perlu internet (WiFi) untuk muat turun'); return; }
       const s = voiceInfo(); if (s.free && s.free < 400 * 1048576) { L.ui.toast('Ruang storan phone tak cukup (perlu ~400 MB kosong)'); return; }
       const en = L.S.offlineEnVoice === 'en_female' ? 'en_female' : 'en_male';
-      dl = { pack: 'ms', pct: 0 }; setVoiceNote(); L.native.voiceDownload(['ms', 'espeak', en].join(','));
+      if (dl) return;
+      wantSwitch = true; dl = { pack: 'ms', pct: 0 }; setVoiceNote(); L.native.voiceDownload(['ms', 'espeak', en].join(','));
     }
     if (id === 'btnVoiceCancel') L.native.voiceCancel();
     if (id === 'btnVoiceDel' && await L.ui.confirm('Padam suara offline dari phone? MatLex guna suara Google.')) {
-      L.native.voiceCancel(); dl = null;
+      L.native.voiceCancel(); dl = null; wantSwitch = false;
       ['ms', 'en_male', 'en_female', 'espeak'].forEach(p => L.native.voiceDelete(p));
       L.S.voiceEngine = 'google'; L.save(); L.persona.sync(); render();
     }
@@ -216,7 +228,14 @@
           <div class="setup-nav">${step ? '<button class="pill-btn ghost" id="sBack">Kembali</button>' : '<span></span>'}<button class="pill-btn" id="sNext">${step === steps.length - 1 ? 'Mula' : 'Seterusnya'}</button></div></div>`;
       };
       draw();
-      box.onchange = e => { const el = e.target, k = el.dataset && el.dataset.k; if (k) { L.S[k] = el.value.trim(); L.save(); if (k === 'city') { L.S.lat = L.S.lon = null; L.S.prayerZone = ''; L.save(); } L.ui.applyLook(); } };
+      box.onchange = e => {
+        const el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+        let v = el.value.trim();
+        if (k === 'botName' && !v) { v = 'MatLex'; el.value = v; }   // nama kosong = wake word mati
+        L.S[k] = v;
+        if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.S.prayerZoneManual = false; }
+        L.save(); L.ui.applyLook();
+      };
       box.onclick = async e => {
         const lk = e.target.closest('.look-opt[data-pick]'); if (lk) { L.S.look = lk.dataset.pick; L.save(); L.ui.applyLook(); draw(); return; }
         const lg = e.target.closest('[data-lang]'); if (lg) { L.i18n.set(lg.dataset.lang); draw(); return; }

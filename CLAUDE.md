@@ -40,6 +40,7 @@ MATLEX = Modular Adaptive Thinking, Learning & Execution. Disalin dari Lekir (az
 - Teks yang digabung dengan nilai tak dapat diterjemah: panggil `L.t()` pada bahagian tetap sahaja, atau tambah corak regex dalam `i18n.js`. Kunci kamus tidak boleh berakhir dengan ruang.
 - Tarikh harian guna `L.localDay()` (bukan `toISOString()`).
 - Langkah CI yang guna paip dengan `grep`: tetapkan `shell: bash` (pipefail) dan elak `grep -q` (SIGPIPE).
+- CI: jangan namakan semula `.github/workflows/android.yml` (versionCode APK = nombor run). Release `hub`, `voices-v1`, `whisper-win` ialah prerelease dan hanya diterbitkan dari `main`; `releases/latest` mesti APK.
 
 ## Uji
 - Hub: `cd hub && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && npm test` (server, whisper, codex dengan `codex` palsu).

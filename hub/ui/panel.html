@@ -47,6 +47,7 @@
         <div class="row gap">
           <button class="btn ghost" data-cmd="listen">Panggil MatLex</button>
           <button class="btn ghost" data-cmd="stop">Senyap</button>
+          <button class="btn ghost" data-look="matlex">MatLex</button>
           <button class="btn ghost" data-look="minimal">Minimal</button>
           <button class="btn ghost" data-look="hud">HUD</button>
           <button class="btn ghost" data-look="pixel">Pixel</button>
@@ -71,7 +72,7 @@
         <ol class="steps">
           <li><b>Hotspot PC</b> (paling selamat di kafe): Windows Settings › Network › Mobile hotspot › On. Sambungkan phone ke hotspot itu.</li>
           <li><b>WiFi rumah</b>: tanda WiFi itu sebagai dipercayai di bawah, kemudian phone dan PC guna WiFi yang sama.</li>
-          <li><b>Kabel USB</b>: hidupkan USB debugging di phone, kemudian jalankan <code>adb reverse tcp:8787 tcp:8787</code>.</li>
+          <li><b>Kabel USB</b>: hidupkan USB debugging di phone, kemudian jalankan <code>adb reverse tcp:8797 tcp:8797</code>.</li>
         </ol>
         <div class="callout" id="pairNet"></div>
         <h2 class="mt">Alamat dalam QR</h2>
@@ -108,11 +109,13 @@
         <ol class="steps small">
           <li>Pasang Node.js LTS dari <a href="#" data-url="https://nodejs.org">nodejs.org</a> (jika belum ada).</li>
           <li>Tekan <b>Pasang ChatGPT (Codex)</b>. Satu tetingkap hitam akan pasang Codex CLI. Tunggu sampai tertulis Siap.</li>
-          <li>Tekan <b>Log masuk ChatGPT</b>. Pelayar akan buka: pilih <i>Sign in with ChatGPT</i> dan log masuk dengan akaun ChatGPT awak (Free atau Go pun boleh). Kata laluan dimasukkan dalam pelayar, bukan dalam Hub.</li>
+          <li>Tekan <b>Log masuk ChatGPT</b>. Pelayar akan buka: pilih <i>Sign in with ChatGPT</i> dan log masuk dengan akaun ChatGPT awak. Plus atau lebih tinggi disyorkan: Free/Go mungkin terhad atau tiada Codex CLI. Kata laluan dimasukkan dalam pelayar, bukan dalam Hub.</li>
           <li>Tekan <b>Semak semula</b>. Status patut tertulis <i>log masuk ✓</i>.</li>
         </ol>
         <div class="row gap"><button id="btnCodexInstall" class="btn">Pasang ChatGPT (Codex)</button><button id="btnCodexLogin" class="btn">Log masuk ChatGPT</button><button id="btnCodexRecheck" class="btn ghost">Semak semula</button></div>
+        <label class="check"><input type="checkbox" id="codexEnabled"> Benarkan ChatGPT (Codex) menjawab</label>
         <label class="check"><input type="checkbox" id="codexSearch"> ChatGPT boleh cari di internet (berita, harga, jadual)</label>
+        <label class="field">Model ChatGPT (kosong = lalai Codex) <input id="codexModel" placeholder="lalai"></label>
         <h2 class="mt">AI untuk kerja Hub</h2>
         <p class="small muted">Phone pilih AI untuk setiap soalan: ChatGPT, kecuali awak sebut "guna Claude, ..." (satu soalan) atau "tukar ke Claude". Tetapan di bawah untuk kerja yang Hub buat sendiri.</p>
         <label class="field">Minit mesyuarat <select id="aiMinutes"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option></select></label>

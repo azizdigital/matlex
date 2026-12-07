@@ -27,9 +27,9 @@
       return new Promise((resolve, reject) => {
         if (!K.connected) return reject(new Error('hub-offline'));
         const reqId = L.rid();
-        waiters[reqId] = { resolve, reject };
-        setTimeout(() => { if (waiters[reqId]) { delete waiters[reqId]; reject(new Error('timeout')); } }, timeout);
-        K.send(Object.assign({ t, reqId }, payload));
+        const tm = setTimeout(() => { if (waiters[reqId]) { delete waiters[reqId]; reject(new Error('timeout')); } }, timeout);
+        waiters[reqId] = { resolve: v => { clearTimeout(tm); resolve(v); }, reject: e => { clearTimeout(tm); reject(e); } };
+        if (!K.send(Object.assign({ t, reqId }, payload))) { delete waiters[reqId]; clearTimeout(tm); reject(new Error('hub-offline')); }
       });
     },
     connect() {
@@ -95,7 +95,7 @@
   }
   function mergeFacts(remote) {
     const local = L.tasks.facts(), byText = new Map(local.map(f => [L.normalize(f.text), f]));
-    remote.forEach(f => { if (!byText.has(L.normalize(f.text))) byText.set(L.normalize(f.text), f); });
+    remote.forEach(f => { if (f && !f.secret && !byText.has(L.normalize(f.text))) byText.set(L.normalize(f.text), f); });
     L.tasks.setFacts([...byText.values()]);
   }
 
@@ -103,7 +103,7 @@
     if (type === 'open') {
       K.connected = true; retryN = 0; L.emit('link', true); L.diag && L.diag.mark('hub', 'bersambung');
       K.send({ t: 'hello', device: { id: L.S.deviceId, name: L.S.deviceName, look: L.S.look, platform: L.platform }, version: L.version });
-      K.send({ t: 'memory', op: 'set', facts: L.tasks.facts() });
+      K.send({ t: 'memory', op: 'set', facts: L.tasks.sharedFacts() });   // fakta rahsia kekal dalam phone
     } else if (type === 'message') {
       let msg; try { msg = JSON.parse(data); } catch (e) { return; } handle(msg);
     } else if (type === 'close' || type === 'error') {

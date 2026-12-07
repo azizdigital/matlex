@@ -22,7 +22,7 @@ import java.util.Set;
 /**
  * Wake word offline: dengar "MatLex" tanpa henti, tanpa internet, tanpa bunyi "beep" (sherpa-onnx KWS, model ~5 MB
  * dalam assets/voices/kws). Mic dibuka hanya semasa menunggu nama; bila nama dikesan, mic dilepaskan serta-merta
- * supaya pengecaman Google / Mod Live boleh guna mic.
+ * supaya pengecaman Google / rakaman boleh guna mic.
  *
  * Penentukuran ("ajar sebutan"): rakam klip pendek, imbas dengan senarai sebutan (probe.txt), pilih sebutan yang
  * sepadan dengan suara pemilik. Hasil dihantar kepada JS (MatLexNative.onKws).
@@ -142,7 +142,7 @@ final class WakeSpotter {
         new Thread(() -> {
             AudioRecord rec = openMic();
             if (rec == null) { act.callJs("onKws", "recorded", id, "{\"error\":\"mic-busy\"}"); return; }
-            int total = (int) (RATE * seconds), got = 0; float[] out = new float[total]; short[] buf = new short[RATE / 10]; double sq = 0, peak = 0;
+            int total = (int) (RATE * Math.max(0.5, Math.min(10, seconds))), got = 0; float[] out = new float[total]; short[] buf = new short[RATE / 10]; double sq = 0, peak = 0;
             try {
                 rec.startRecording();
                 while (got < total) {
