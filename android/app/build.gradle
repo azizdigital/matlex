@@ -14,7 +14,8 @@ android {
         targetSdk 34
         versionCode versionCodeFromEnv
         versionName versionNameFromEnv
-        ndk { abiFilters 'arm64-v8a' }   // sherpa-onnx (wake word & suara offline) hanya untuk arm64
+        /* sherpa-onnx (wake word & suara offline) hanya untuk arm64. MATLEX_SMOKE_X86=1: tambah x86_64 untuk uji dalam emulator CI */
+        ndk { if (System.getenv('MATLEX_SMOKE_X86')) abiFilters 'arm64-v8a', 'x86_64' else abiFilters 'arm64-v8a' }
     }
     signingConfigs {
         release {

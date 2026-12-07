@@ -54,11 +54,11 @@ public class MainActivity extends Activity {
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         if (!(prev instanceof CrashSaver)) Thread.setDefaultUncaughtExceptionHandler(new CrashSaver(getApplicationContext(), prev));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        immersive();
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
         setContentView(web);
+        immersive();   // SELEPAS setContentView: Android 11+ ranap (DecorView null) jika dipanggil sebelum tetingkap dibina
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -239,6 +239,10 @@ public class MainActivity extends Activity {
 
     /* ---------- skrin ---------- */
     void immersive() {
+        try { immersive0(); } catch (Exception e) { android.util.Log.w("MatLex", "immersive: " + e); }   // skrin penuh tidak wajib: jangan ranapkan app
+    }
+    private void immersive0() {
+        if (getWindow().peekDecorView() == null) return;
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController c = getWindow().getInsetsController();
