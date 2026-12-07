@@ -19,8 +19,8 @@ for (const q of more) { const r = L.qa.match(q, {}); const d = L.qa.match(q, { d
 console.log(`tambahan ${m2}/${more.length}`);
 
 /* ada internet: soalan lain mesti ke AI, bukan dijawab bank offline (laporan pemilik: "cakap lain, dia jawab lain") */
-const strictNot = ['hari ni cuaca macam mana', 'cuaca esok macam mana', 'apa berita hari ni', 'what is the weather today', 'what is the news today', 'awak faham tak apa saya cakap', 'macam mana nak masak nasi lemak', 'berapa suhu sekarang', 'kenapa phone saya lambat', 'awak dah connect dengan pc', 'dah connect ke pc belum', 'connect ke belum ke pc'];
-let sb = 0; console.log('--- ada internet: tidak patut padan ---');
+const strictNot = ['hari ni cuaca macam mana', 'cuaca esok macam mana', 'apa berita hari ni', 'what is the weather today', 'what is the news today', 'awak faham tak apa saya cakap', 'macam mana nak masak nasi lemak', 'berapa suhu sekarang', 'kenapa phone saya lambat', 'awak dah connect dengan pc', 'dah connect ke pc belum', 'connect ke belum ke pc', 'siapa nama saya', 'berapa umur saya', 'boleh tak', 'kau ada tak', 'tak boleh ke'];
+let sb = 0; console.log('--- PC bersambung: tidak patut padan ---');
 for (const q of strictNot) { const r = L.qa.match(q, { online: true }); if (r) sb++; console.log(r ? '✗ SALAH' : '✓', q.padEnd(40), r ? `${r.score} ${r.id}` : ''); }
 if (sb) { console.error('Padanan ketat (online) tersalah padan'); process.exit(1); }
 

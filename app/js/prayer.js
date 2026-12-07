@@ -194,7 +194,7 @@
         temp: Math.round(c.temperature_2m), desc, icon, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m),
         min: Math.round(dl.temperature_2m_min[0]), max: Math.round(dl.temperature_2m_max[0]), rain: dl.precipitation_probability_max[0],
         tomorrow: { desc: WMO(dl.weather_code[1])[0], rain: dl.precipitation_probability_max[1], min: Math.round(dl.temperature_2m_min[1]), max: Math.round(dl.temperature_2m_max[1]) },
-        place: L.S.cityLabel || L.S.city
+        place: L.S.cityLabel || L.S.city, ts: Date.now()
       };
       W.now.short = `${W.now.temp}°C, ${desc.toLowerCase()}`;
       W.now.prompt = `${W.now.temp}°C ${desc}, humidity ${W.now.humidity}%, today ${W.now.min}-${W.now.max}°C rain chance ${W.now.rain}%; tomorrow ${W.now.tomorrow.desc} ${W.now.tomorrow.min}-${W.now.tomorrow.max}°C rain ${W.now.tomorrow.rain}%`;

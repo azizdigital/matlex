@@ -33,7 +33,7 @@
     await L.sleep(600);
     const line = L.S.uiLang === 'en' ? `Sound test. This is ${L.S.botName || 'MatLex'}. If you can hear my voice clearly, the speaker works.` : `Ujian bunyi. Ini ${L.S.botName || 'MatLex'}. Kalau awak dengar suara saya dengan jelas, bunyi berfungsi.`;
     try { await L.tts.speak(line); } catch (e) {}
-    show(`<b>${T('Bunyi sepatutnya keluar di')}:</b> ${esc(where)}<br>${T('Dengar suara MatLex di tempat itu? Jika tidak, bunyi tersalah laluan: hantar log kepada Claude.')}`);
+    show(`<b>${T('Bunyi sepatutnya keluar di')}:</b> ${esc(where)}<br>${T('Dengar suara MatLex di tempat itu? Jika tidak, bunyi tersalah laluan: hantar log kepada pembangun (chat Claude Code).')}`);
   }
 
   /* ---------- 2. rakam + main balik ---------- */

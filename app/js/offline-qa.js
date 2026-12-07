@@ -37,10 +37,19 @@
 
   /* kata soalan/pengisi: tidak dikira sebagai 'topik' bila tiada dalam corak */
   const GENERIC = new Set(['macam', 'mana', 'bagaimana', 'kenapa', 'siapa', 'bila', 'berapa', 'mengapa', 'how', 'why', 'who', 'when', 'where', 'which', 'tak', 'not', 'belum', 'sudah', 'dengan', 'untuk', 'pada', 'sekarang', 'now', 'today', 'okay', 'ya', 'yes', 'no', 'hai', 'hi', 'hello', 'tell', 'beritahu', 'bagi', 'give', 'about', 'pasal', 'tentang', 'banyak', 'sikit', 'sangat', 'much', 'many', 'kawan', 'bro', 'boss', 'bos', 'abang', 'kak', 'tuan', 'cik']);
-  /* strict (ada internet, AI boleh jawab): tolak padanan yang abaikan kata topik soalan. Tanpa internet: longgar seperti dulu */
+  /* siapa yang ditanya? "saya" (pemilik) lawan "kau"/nama robot. Kata ganti dibuang semasa padanan,
+     jadi tanpa semakan ini "siapa nama saya" dijawab "Nama saya MatLex" */
+  const party = n => { const w = n.split(' '); return { me: w.includes('saya') || w.includes('my') || w.includes('mine'), you: w.includes('kau') || w.includes('matlex') || w.includes('your') }; };
+  /* corak penolakan pendek (tak, no): hanya padanan tepat ("boleh tak" bukan jawapan "tak") */
+  const NEG_ONLY = new Set(['tak', 'no']);
+  /* strict (PC bersambung, AI boleh jawab): tolak padanan yang abaikan kata topik soalan. Tanpa internet: longgar seperti dulu */
   function score(qn, qt, qg, p, strict) {
     if (qn === p.n) return 1;
-    const sc = score0(qn, qt, qg, p);
+    if (p.t.length && p.t.every(w => NEG_ONLY.has(w))) return 0;   // "tak", "tak nak", "no": tepat sahaja
+    if (qt.length && qt.every(w => NEG_ONLY.has(w))) return 0;      // soalan tinggal "tak" sahaja ("boleh tak", "tak boleh ke"): tiada topik
+    let sc = score0(qn, qt, qg, p);
+    const qp = party(qn), pp = party(p.n);
+    if ((qp.me && !qp.you && pp.you && !pp.me) || (qp.you && !qp.me && pp.me && !pp.you)) sc *= 0.5;   // soalan tentang pemilik ≠ jawapan tentang robot (dan sebaliknya)
     if (!strict) return sc;
     /* soalan ada kata topik (contoh "cuaca", "pc") yang tiada dalam corak, dan corak tak dipenuhi sepenuhnya:
        ini soalan lain (dulu "cuaca macam mana" dijawab "saya okay, awak macam mana") */
@@ -104,7 +113,7 @@
       const qt = toks(qn), qg = grams(qn);
       if (qt.length > 12) return null;                        // permintaan panjang -> biar AI
       let best = null, bestS = 0;
-      for (const e of entries) if (!(opts.online && e.offline)) for (const p of e.pats) {   // offline: jawapan 'bila ada internet, tanya…' hanya bila tiada internet
+      for (const e of entries) if (!(opts.online && e.offline)) for (const p of e.pats) {   // offline: jawapan 'bila PC bersambung, tanya…' hanya bila PC tiada
         const s = score(qn, qt, qg, p, !!opts.online); if (s > bestS) { bestS = s; best = e; } }
       const min = opts.min || 0.62;
       if (!best || bestS < min) return opts.debug ? { score: bestS, id: best && best.id, miss: true } : null;

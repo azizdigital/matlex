@@ -1,7 +1,7 @@
 {
   "name": "MatLex - Robot Companion",
   "short_name": "MatLex",
-  "description": "Robot companion berbahasa Melayu: muka animasi, Mod Live, waktu solat, reminder, stream deck dan hub PC.",
+  "description": "Robot companion berbahasa Melayu: muka animasi, otak AI melalui PC (ChatGPT/Claude), waktu solat, reminder, stream deck dan hub PC.",
   "start_url": "./?autostart",
   "scope": "./",
   "display": "fullscreen",

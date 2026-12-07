@@ -17,7 +17,7 @@
   let history = L.store.get('history', []).filter(m => m && latinish(m.content) && !(L.tasks && L.tasks.hasSecret(m.content)));
   const saveHistory = () => { while (history.length > 20) history.shift(); while (history.length && history[0].role !== 'user') history.shift(); L.store.set('history', history); };
 
-  function context(mode) {
+  function context() {
     const now = new Date(), lines = [];
     lines.push(`Now: ${L.fmtDate(now)} ${L.fmtTime(now)} (${L.tz()}).`);
     if (L.S.cityLabel || L.S.city) lines.push(`Owner location: ${L.S.cityLabel || L.S.city}, Malaysia.`);
@@ -36,7 +36,7 @@
     return lines.join('\n');
   }
 
-  function systemPrompt(mode) {
+  function systemPrompt() {
     const who = L.S.userName ? ` named ${L.S.userName}` : '';
     const base = [
       `You are ${L.S.botName}, a small desk companion robot living in the owner's phone. MATLEX stands for "Modular Adaptive Thinking, Learning & Execution". You were designed by Aziz Mohamad. Your face is your animated logo.`,
@@ -47,9 +47,9 @@
       'Replies are spoken aloud: keep them short (1 to 3 sentences, about 60 words at most unless asked for detail), plain text, no markdown, no lists, no emoji, no URLs. Say numbers and times naturally.',
       'When asked to do something, acknowledge briefly ("Beres!", "Okay bos!") and say in one short sentence what you did.',
       'Only claim you did something (set a reminder, controlled the PC, sent an email) when the tool result says it worked.',
-      context(mode)
+      context()
     ];
-    if (mode === 'classic') {
+    {   // AI berjalan di Hub PC (Codex / Claude Code): alat melalui baris ACTIONS
       base.push('You run inside MatLex Hub on the owner\'s PC, but you are talking to the owner through the phone robot: do NOT edit files or run commands on the PC unless the owner asks for PC work; use the ACTIONS line for phone tools.');
       base.push(`Start every reply with exactly one emotion tag from: ${EMO_TAGS.map(e => '[' + e + ']').join(' ')}.`);
       base.push('To use a tool, end your reply with ONE final line exactly like: ACTIONS: [{"tool":"set_reminder","args":{"text":"ambil barang","at":"2026-12-05T17:00"}}]. Only add that line when a tool is needed. Available tools:\n' +
@@ -160,6 +160,20 @@
     }
     /* kamera: "ini apa?" / "what is this?" bila PC bersambung → AI (alat look), bukan bank jawapan */
     if (L.link.connected && /^(?:ini apa|apa (?:ni|ini|tu|itu)|apakah ini|benda apa (?:ni|ini)|what(?:'s| is) (?:this|that)|tengok (?:ni|ini)|baca (?:ni|ini|tulisan ini)|read this)\b[?.! ]*(?:ya|ye)?[?.! ]*$/i.test(stripName(text))) return { look: true };
+    /* cuaca (Open-Meteo dalam phone, tanpa PC): soalan ringkas tentang bandar sendiri sahaja; bandar lain → AI */
+    const wq = L.normalize(stripName(text));
+    if (/^(?:(?:hari ni|hari ini|esok)\s+)?(?:(?:macam mana|bagaimana|camne|apa|what s the|what is the|how s the|how is the|what s|what is)\s+)?(?:cuaca|weather|ramalan cuaca|weather forecast)(?:\s+(?:like|hari ni|hari ini|harini|sekarang|today|now|esok|tomorrow|macam mana|bagaimana|camne|apa|macam ni))*$|^(?:hari ni|hari ini|esok|today|tomorrow)?\s*(?:nak hujan tak|hujan tak|akan hujan tak|will it rain(?: today| tomorrow)?)(?:\s+(?:hari ni|hari ini|esok|today|tomorrow))?$/.test(wq)) {
+      const w = L.weather && L.weather.now;
+      if (w && w.ts && Date.now() - w.ts < 6 * 3600000) {
+        const en = L.S.uiLang === 'en', tmr = /\b(esok|tomorrow)\b/.test(wq) && w.tomorrow;
+        const place = w.place ? (en ? ` in ${w.place}` : ` di ${w.place}`) : '';
+        const text = tmr
+          ? (en ? `Tomorrow${place}: ${L.t(w.tomorrow.desc).toLowerCase()}, ${w.tomorrow.min}–${w.tomorrow.max}°C, ${w.tomorrow.rain}% chance of rain.` : `Esok${place}: ${w.tomorrow.desc.toLowerCase()}, ${w.tomorrow.min}–${w.tomorrow.max}°C, peluang hujan ${w.tomorrow.rain}%.`)
+          : (en ? `Right now${place}: ${w.temp}°C, ${L.t(w.desc).toLowerCase()}. Today ${w.min}–${w.max}°C, ${w.rain}% chance of rain.` : `Sekarang${place}: ${w.short}. Hari ini ${w.min}–${w.max}°C, peluang hujan ${w.rain}%.`);
+        return { text, emotion: (tmr ? w.tomorrow.rain : w.rain) >= 60 ? 'neutral' : 'happy' };
+      }
+      if (!L.link.connected && L.online && L.online()) L.weather.load(true);   // cuba ambil untuk soalan seterusnya
+    }
     if (/(pukul berapa|jam berapa|what time is it|what's the time)/.test(t)) return { text: `Sekarang pukul ${L.fmtTime12(new Date())}.`, emotion: 'happy' };
     if (/(hari ni hari apa|hari ini hari apa|tarikh hari ini|tarikh hari ni|what day is it|what'?s the date)/.test(t)) return { text: `Hari ini ${L.fmtDate(new Date())}.`, emotion: 'happy' };
     if ((m = t.match(/(?:bila|pukul berapa)\s+(?:waktu\s+)?(subuh|zohor|zuhur|asar|maghrib|isyak|isya|jumaat)/)) || /waktu solat/.test(t)) {
@@ -285,7 +299,7 @@
       if (qa) { onceNext = null; remember('user', text); remember('assistant', `[${qa.emotion}] ${qa.text}`); L.usage && L.usage('offline'); return { text: qa.text, emotion: qa.emotion, offline: true }; }
       if (!L.link.connected) return { text: L.t(friendly({ code: 'nopc' })), emotion: 'sad' };
       remember('user', opts.image ? pick.text + ' [gambar dari kamera]' : pick.text);
-      const sys = systemPrompt('classic');
+      const sys = systemPrompt();
       let msgs = history.map(m => ({ role: m.role, content: m.content }));
       let out;
       try { out = await chain(msgs, sys, opts.image, engine); }
@@ -296,7 +310,7 @@
         const results = [];
         let needImage = false;
         for (const a of reply.actions.slice(0, 4)) {
-          const r = await L.tools.run(a.tool, a.args || {}, { mode: 'classic', engine });
+          const r = await L.tools.run(a.tool, a.args || {}, { mode: 'hub', engine });
           if (r && r.needImage) needImage = true;
           results.push({ tool: a.tool, result: r });
         }

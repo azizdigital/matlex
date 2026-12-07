@@ -249,7 +249,7 @@ async function loadSkills() {
 }
 $('skillsOn').onchange = async () => { cfg.claude = Object.assign({}, cfg.claude, { skills: $('skillsOn').checked }); await safe(() => call('setConfig', { claude: cfg.claude }), $('skillsOn').checked ? 'MatLex boleh guna skill' : 'Skill dimatikan untuk MatLex'); };
 $('btnClaudeRecheck').onclick = () => { loadClaude(true); loadSkills(); };
-$('btnClaudeSetup').onclick = async () => { const r = await safe(() => call('claude:setup')); if (r) { $('claudeA').textContent = r.lines.join('\n'); toast(r.ok ? 'Claude Code disambungkan dengan MatLex' : 'Ada langkah yang gagal, lihat di bawah', !r.ok); } };
+$('btnClaudeSetup').onclick = async () => { const r = await safe(() => call('claude:setup')); if (r) { $('claudeA').replaceChildren(...r.lines.map(l => { const d = document.createElement('div'); d.textContent = l; return d; })); toast(r.ok ? 'Claude Code disambungkan dengan MatLex' : 'Ada langkah yang gagal, lihat di bawah', !r.ok); } };
 $('btnClaudeAsk').onclick = async () => {
   const q = $('claudeQ').value.trim(); if (!q) return;
   $('claudeA').textContent = 'Claude sedang berfikir…'; $('btnClaudeAsk').disabled = true;

@@ -306,7 +306,7 @@ class Hub extends EventEmitter {
       case 'keys': return this.pc.run('keys', a.keys);
       case 'ai': case 'claude': {   // 'claude' = jenis lama (deck dari Lekir): guna Claude
         const target = client || this.primary(), engine = a.type === 'claude' ? 'claude' : ai.engineOf(a.engine || (this.cfg.ai || {}).engine);
-        ai.think(String(a.prompt || '') + '\n\n(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh MatLex. Tiada markdown.)', { engine, claude: this.claude, codex: this.codex })
+        ai.think(String(a.prompt || '') + '\n\n' + ai.spokenNote(this.cfg.uiLang), { engine, claude: this.claude, codex: this.codex })
           .then(r => { if (target) target.send({ t: 'say', text: r.text.slice(0, 1500), emotion: 'happy' }); this.log(`Deck ${ai.NAME[engine]} siap`); })
           .catch(e => { if (target) target.send({ t: 'alert', text: e.message, level: 'error' }); });
         return `${ai.NAME[engine]} sedang buat…`;

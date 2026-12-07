@@ -62,6 +62,11 @@ public class Bridge {
     @JavascriptInterface public String meetRead(String id, double offset, int len) { return meetings.read(id, (long) offset, len); }
     @JavascriptInterface public boolean meetDelete(String id) { return meetings.delete(id); }
     @JavascriptInterface public String meetList() { return meetings.list(); }
+    /** rakaman mesyuarat: servis latar depan (mic) + WebView tidak dijeda bila skrin dipadam */
+    @JavascriptInterface public void meetForeground(boolean on) {
+        MainActivity.meetingActive = on;
+        if (on) MeetingService.start(act); else MeetingService.stop(act);
+    }
 
     void result(String id, boolean ok, String payload) { act.callJs("onResult", id, ok, payload); }
 

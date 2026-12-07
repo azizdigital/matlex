@@ -1,5 +1,4 @@
-/* MatLex · alat (tools) yang AI boleh guna. Satu senarai untuk Mod Live (function calling)
-   dan mod klasik (baris ACTIONS JSON). */
+/* MatLex · alat (tools) yang AI boleh guna. AI di Hub PC memanggilnya melalui baris ACTIONS (JSON) di hujung jawapan. */
 (function () {
   'use strict';
   const L = window.L;
@@ -150,8 +149,7 @@
   L.tools = {
     list: TOOLS,
     byName: n => TOOLS.find(t => t.name === n),
-    declarations: () => TOOLS.map(t => ({ name: t.name, description: t.description, parameters: t.parameters })),
-    async run(name, args, ctx = { mode: 'classic' }) {
+    async run(name, args, ctx = { mode: 'hub' }) {
       const t = TOOLS.find(x => x.name === name);
       if (!t) return { ok: false, error: 'unknown tool' };
       const t0 = Date.now(), D = (r) => { try { L.diag && L.diag.mark('alat', `${name} (${ctx.mode}) → ${r && r.ok === false ? 'GAGAL ' + String(r.error || '').slice(0, 80) : 'ok'} · ${((Date.now() - t0) / 1000).toFixed(1)} s`); } catch (e) {} };

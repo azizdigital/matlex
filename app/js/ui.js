@@ -14,9 +14,8 @@
       if (holdMs) bubbleTimer = setTimeout(U.hideBubble, holdMs);
     },
     hideBubble() { $('bubble').classList.remove('on'); },
-    status(dot, text, live) {
+    status(dot, text) {
       $('dot').className = dot || ''; $('modeText').textContent = text || '';
-      $('modeChip').classList.toggle('live', !!live);
     },
     showControls() {
       $('controls').classList.add('on'); clearTimeout(controlsTimer);

@@ -279,8 +279,8 @@
   L.on('faceClose', () => { if (mode === 'idle') { F.setEmotion('surprised', 1200); L.sound.chirp('surprise'); } });
 
   /* ---------------- alarm, reminder, solat, Pomodoro ---------------- */
-  async function announce(text, emotion = 'excited') {
-    text = L.t(text);
+  async function announce(text, emotion = 'excited', exact = false) {
+    text = exact ? L.tExact(text) : L.t(text);
     L.stt.stop(); activity(); F.setEmotion(emotion, 4000); U.bubble('', text);
     mode = 'talk'; refreshStatus(); await L.tts.speak(text); U.bubble(null, null, 6000);
     /* AI masih menjawab soalan tadi: kekal "Berfikir", jangan hidupkan wake word */
@@ -304,8 +304,8 @@
   });
 
   /* ---------------- mesej dari Hub PC ---------------- */
-  L.on('hub:alert', (m) => { L.sound.chirp('done'); announce(m.text || m.title || 'Ada notifikasi dari PC.', m.level === 'error' ? 'sad' : 'excited'); });
-  L.on('hub:say', (m) => announce(m.text, m.emotion || 'happy'));
+  L.on('hub:alert', (m) => { L.sound.chirp('done'); announce(m.text || m.title || 'Ada notifikasi dari PC.', m.level === 'error' ? 'sad' : 'excited', !!(m.text || m.title)); });
+  L.on('hub:say', (m) => announce(m.text, m.emotion || 'happy', true));
   L.on('hub:emotion', (m) => F.setEmotion(m.name, m.ms || 2500));
   L.on('hub:focus', (m) => { if (m.op === 'distracted') announce(m.text || `Eh, ${m.app || 'tu'} bukan kerja! Fokus dulu ya.`, 'annoyed'); });
   L.on('hub:typing', (m) => { if (mode === 'idle' && m.active) F.setEmotion('focus', 3000); });

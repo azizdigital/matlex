@@ -39,6 +39,10 @@
     else if (cur.mode === 'hub' && cur.hubOk) cur.hubOk = false;
   }
 
+  /* APK: servis latar depan supaya mic terus merakam bila skrin dipadam */
+  const fg = on => { try { N() && N().meetForeground && N().meetForeground(on); } catch (e) {} };
+  /* skrin/app ditukar semasa merakam: catat dalam log (untuk siasat jika ada bahagian senyap) */
+  document.addEventListener('visibilitychange', () => { if (stream) L.diag && L.diag.mark('mesyuarat: app ' + (document.hidden ? 'ke latar' : 'kembali ke depan')); });
   const M = L.meeting = {
     active: () => !!stream,
     startedAt: () => cur ? cur.startedAt : 0,
@@ -69,6 +73,7 @@
       };
       src.connect(node); node.connect(ctx.destination);
       sendTimer = setInterval(flush, 5000);
+      fg(true);
       L.emit('meeting', 'start');
       const msg = mode === 'hub' ? 'Rakaman bermula; transkrip di PC.' : 'Rakaman bermula; audio disimpan dalam phone. Transkrip dibuat bila PC bersambung.';
       return { ok: true, message: L.t(msg) };
@@ -77,7 +82,7 @@
       if (!stream) return { ok: true };
       flush(); clearInterval(sendTimer);
       try { node.disconnect(); src.disconnect(); ctx.close(); } catch (e) {}
-      stream.getTracks().forEach(t => t.stop()); stream = null;
+      stream.getTracks().forEach(t => t.stop()); stream = null; fg(false);
       if (L.native && L.native.audioRouteRefresh) try { L.native.audioRouteRefresh(); } catch (e) {}
       const m = Object.assign(get(cur.id) || {}, { endedAt: Date.now(), seconds: Math.round((cur.bytes || 0) / 2 / RATE), mode: cur.mode, hubOk: cur.hubOk, native: cur.native });
       if (!hasFile() && memChunks.length) {                   // web/desktop: simpan dalam IndexedDB

@@ -15,7 +15,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 /* bar status */
 #statusbar { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); pointer-events: none; transform: translate(var(--shift-x), var(--shift-y)); z-index: 3; }
 #modeChip { display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
-#modeChip.live { border-color: #4A1F2A; background: #1A0E12; color: #FFB3C0; }
 #dot { width: 8px; height: 8px; border-radius: 50%; background: #333; }
 #dot.wake { background: var(--eye-line); } #dot.listen { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
 #dot.think { background: var(--warn); box-shadow: 0 0 10px var(--warn); } #dot.talk { background: var(--eye); box-shadow: 0 0 10px var(--eye); }
@@ -41,9 +40,6 @@ body[data-look="pixel"] #botText { font-size: clamp(20px, 5.4vmin, 28px); line-h
 .ctl { width: 48px; height: 48px; border-radius: var(--btn-radius); border: 1px solid var(--line); background: var(--panel); color: var(--text); display: grid; place-items: center; padding: 0; cursor: pointer; }
 .ctl.rec { background: var(--danger); border-color: var(--danger); color: #fff; }
 .ctl.on { background: var(--eye-soft); border-color: var(--eye-line); color: var(--eye); }
-.ctl.big { width: 76px; height: 76px; background: var(--eye); color: #001018; border: 0; }
-.ctl.big svg { width: 30px; height: 30px; }
-.ctl.big.alt { background: var(--panel); color: var(--eye); border: 1px solid var(--eye-line); }
 body[data-look="pixel"] .ctl { border: 3px solid var(--text); }
 .sheet-small { position: fixed; right: 72px; top: 50%; transform: translateY(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; z-index: 6; min-width: 190px; }
 .sheet-small button { text-align: left; background: none; border: 0; color: var(--text); font-size: 15px; padding: 12px 14px; border-radius: 10px; }
@@ -91,14 +87,7 @@ body[data-look="pixel"] .ctl { border: 3px solid var(--text); }
 .deck-btn .tag { position: absolute; top: 6px; right: 8px; font-size: 10.5px; color: var(--warn); }
 .deck-btn svg { width: 26px; height: 26px; stroke-width: 1.8; }
 body[data-look="pixel"] .deck-btn { border: 3px solid var(--text); }
-.tr-langs { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0; }
 select { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 0 12px; font-size: 15px; font-family: inherit; }
-.tr-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 0; user-select: text; -webkit-user-select: text; }
-.tr-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
-.tr-card.out { background: var(--eye-soft); border-color: var(--eye-line); }
-.tr-card small { color: var(--muted); font-size: 12px; } .tr-card .t { font-size: 20px; margin-top: 4px; } .tr-card .r { font-size: 13px; color: var(--muted); }
-.tr-actions { display: flex; justify-content: center; align-items: center; gap: 22px; padding-top: 10px; }
-.tr-labels { display: flex; justify-content: center; gap: 60px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
 .app-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; overflow-y: auto; }
 .app-card { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; color: var(--text); }
 .app-card b { display: block; font-size: 16px; margin-bottom: 4px; } .app-card span { font-size: 13px; color: var(--muted); }
@@ -178,9 +167,6 @@ video.mirror { transform: scaleX(-1); }
   #camVideo { max-height: calc(100vh - 56px); width: auto; max-width: 70vw; }
   #camHint { position: absolute; top: 8px; left: 0; right: 0; }
 }
-#camPip { position: fixed; left: 12px; top: 56px; z-index: 12; width: 132px; border-radius: 14px; overflow: hidden; border: 1px solid var(--eye-line); background: #000; }
-#camPip video { width: 100%; display: block; aspect-ratio: 4 / 3; object-fit: cover; }
-#camPip .cam-flip { position: absolute; right: 6px; bottom: 6px; width: 36px; height: 36px; }
 #start { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12vh; z-index: 40; }
 .start-btn { font-size: 20px; padding: 16px 28px; border-radius: 30px; background: var(--eye); color: #001018; font-weight: 600; }
 .start-sub { margin-top: 12px; color: var(--muted); font-size: 14px; }
@@ -230,5 +216,5 @@ video.mirror { transform: scaleX(-1); }
 /* susunan lapisan: setup 35 < kamera 36 < QR 37 < pengesahan 38 < alarm 39 < penutup mula 40 < toast 42 */
 /* ujian suara & bunyi */
 .at-meter { height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); margin-top: 10px; overflow: hidden; }
-.at-meter > div { height: 100%; width: 0; background: var(--accent, #8CFF1A); transition: width .1s; }
-.at-out { font-size: 13.5px; color: var(--fg, #e8ffe0); background: rgba(140,255,26,.06); border: 1px solid rgba(140,255,26,.25); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
+.at-meter > div { height: 100%; width: 0; background: var(--eye); transition: width .1s; }
+.at-out { font-size: 13.5px; color: var(--text); background: color-mix(in srgb, var(--eye) 6%, transparent); border: 1px solid color-mix(in srgb, var(--eye) 25%, transparent); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }

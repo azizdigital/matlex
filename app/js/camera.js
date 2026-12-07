@@ -44,7 +44,7 @@
     stream: () => stream,
     facing: () => facing,
     preferred: () => pref || facing,
-    /* arahan suara "guna kamera belakang/depan": untuk gambar seterusnya, dan terus untuk Mod Live */
+    /* arahan suara "guna kamera belakang/depan": untuk gambar seterusnya */
     async prefer(f) {
       pref = f;
       if (owners.has('live')) { owners.delete('live'); owners.set('live', f); await sync().catch(() => {}); await L.sleep(400); }

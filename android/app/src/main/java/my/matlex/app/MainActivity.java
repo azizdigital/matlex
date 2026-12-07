@@ -32,6 +32,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     static volatile MainActivity current;
     static volatile boolean inForeground = false;
+    static volatile boolean meetingActive = false;   // rakaman mesyuarat berjalan (lihat MeetingService)
 
     WebView web;
     Bridge bridge;
@@ -41,7 +42,8 @@ public class MainActivity extends Activity {
     private String pendingAlarmId;
     private boolean pendingVoice = false;
     private boolean pageLoaded = false;
-    private static final int REQ_PERMS = 41, REQ_FILE = 42;
+    private static final int REQ_PERMS = 41, REQ_FILE = 42, REQ_WEB = 43;
+    private boolean askingStartup = false;   // dialog kebenaran permulaan masih terbuka
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -119,7 +121,8 @@ public class MainActivity extends Activity {
                     if (need.isEmpty()) { request.grant(request.getResources()); return; }
                     if (pendingWebPermission != null) pendingWebPermission.deny();   // jangan biar permintaan lama tergantung
                     pendingWebPermission = request;
-                    requestPermissions(need.toArray(new String[0]), REQ_PERMS);
+                    if (askingStartup) return;   // dialog permulaan sedang dibuka: diproses selepas jawapannya
+                    requestPermissions(need.toArray(new String[0]), REQ_WEB);
                 });
             }
             @Override
@@ -164,13 +167,23 @@ public class MainActivity extends Activity {
         if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
         if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) need.add(Manifest.permission.POST_NOTIFICATIONS);
         if (Build.VERSION.SDK_INT >= 31 && !hasPerm(Manifest.permission.BLUETOOTH_CONNECT)) need.add(Manifest.permission.BLUETOOTH_CONNECT);   // earbud
-        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_PERMS);
+        if (!need.isEmpty()) { askingStartup = true; requestPermissions(need.toArray(new String[0]), REQ_PERMS); }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (route != null) route.refresh();
+        if (requestCode == REQ_PERMS) askingStartup = false;
+        if (pendingWebPermission != null && requestCode == REQ_PERMS) {
+            /* permintaan WebView tiba semasa dialog permulaan: minta baki kebenaran sekarang */
+            List<String> need = new ArrayList<>();
+            for (String r : pendingWebPermission.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && !hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && !hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
+            }
+            if (!need.isEmpty()) { requestPermissions(need.toArray(new String[0]), REQ_WEB); return; }
+        }
         if (pendingWebPermission != null) {
             List<String> ok = new ArrayList<>();
             for (String r : pendingWebPermission.getResources()) {
@@ -253,10 +266,11 @@ public class MainActivity extends Activity {
     protected void onResume() { super.onResume(); inForeground = true; current = this; if (web != null) web.onResume(); callJs("onResume"); }
 
     @Override
-    protected void onPause() { inForeground = false; callJs("onPause"); if (web != null) web.onPause(); super.onPause(); }
+    protected void onPause() { inForeground = false; callJs("onPause"); if (web != null && !meetingActive) web.onPause(); super.onPause(); }   // mesyuarat: jangan jeda WebView (audio terus dirakam)
 
     @Override
     protected void onDestroy() {
+        if (meetingActive && current == this) { meetingActive = false; MeetingService.stop(this); }   // rakaman tamat bersama activity
         if (bridge != null) bridge.shutdown();
         if (route != null) { route.shutdown(); route = null; }
         if (current == this) current = null;

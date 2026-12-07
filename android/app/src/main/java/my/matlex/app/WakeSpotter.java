@@ -86,6 +86,7 @@ final class WakeSpotter {
     void start(final int token, final String extra, final float thr) {
         stop();
         if (dead) return;
+        lastThr = thr;
         final java.util.concurrent.atomic.AtomicBoolean run = new java.util.concurrent.atomic.AtomicBoolean(true);   // bendera sendiri bagi setiap benang
         runFlag = run;
         users.incrementAndGet();
@@ -134,6 +135,13 @@ final class WakeSpotter {
     boolean listening() { return runFlag.get(); }
 
     private void done() { if (users.decrementAndGet() == 0 && dead) releaseAll(); }
+    private volatile float lastThr = -1;   // ambang wake word semasa (spotter ini dikekalkan)
+    /** selepas "Ajar sebutan": lepaskan model KWS untuk ambang lain (setiap satu = satu salinan model dalam memori) */
+    private synchronized void trim() {
+        if (users.get() != 0 || dead) return;
+        java.util.Iterator<Map.Entry<Float, KeywordSpotter>> it = spotters.entrySet().iterator();
+        while (it.hasNext()) { Map.Entry<Float, KeywordSpotter> e = it.next(); if (e.getKey() != lastThr) { e.getValue().release(); it.remove(); } }
+    }
     private synchronized void releaseAll() { for (KeywordSpotter k : spotters.values()) k.release(); spotters.clear(); }
 
     /* ---------------- penentukuran ---------------- */
@@ -182,6 +190,7 @@ final class WakeSpotter {
                 }
             } catch (Throwable e) { try { o.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {} }
             done();
+            trim();
             act.callJs("onKws", "scan", id, o.toString());
         }, "matlex-kws-scan").start();
     }

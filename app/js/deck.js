@@ -29,9 +29,11 @@
   const D = L.deck = {
     icons: ICONS,
     data() {
-      const hub = L.link.connected && L.link.deck && L.link.deck.pages ? L.link.deck : null;
+      const hub = L.link.connected && L.link.deck && Array.isArray(L.link.deck.pages) ? L.link.deck : null;
       if (!hub) return LOCAL_DECK;
-      return { pages: hub.pages.concat(LOCAL_DECK.pages) };
+      /* deck Hub disunting tangan / versi lama: halaman tanpa butang atau butang tanpa id diabaikan */
+      const pages = hub.pages.filter(p => p && typeof p === 'object').map(p => ({ ...p, buttons: (Array.isArray(p.buttons) ? p.buttons : []).filter(b => b && b.id) }));
+      return { pages: pages.concat(LOCAL_DECK.pages) };
     },
     all() { return D.data().pages.flatMap(p => p.buttons); },
     names() { return D.all().map(b => b.label); },

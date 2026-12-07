@@ -3,15 +3,12 @@
   'use strict';
   const L = window.L;
   const WebRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const LANG_TAG = { ms: 'ms-MY', en: 'en-US', zh: 'zh-CN', ta: 'ta-IN', ar: 'ar-SA' };
-  L.langTag = (code) => LANG_TAG[code] || code;
 
   /* ---------------- suara: enjin Android (Google) atau suara offline yang dimuat turun ---------------- */
   L.persona = {
     key: () => 'matlex',
     name: () => L.S.botName || 'MatLex',
     enVoice: () => L.S.offlineEnVoice || 'en_male',
-    prompt: () => '',
     /* beritahu APK enjin suara (google | matlex = offline) */
     sync() { try { if (L.native && L.native.setVoice) L.native.setVoice(L.S.voiceEngine || 'google', L.persona.enVoice()); } catch (e) {} },
     offlineReady() { try { return !!(L.native && L.native.offlineVoice && L.native.offlineVoice()); } catch (e) { return false; } }

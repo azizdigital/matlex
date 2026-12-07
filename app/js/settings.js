@@ -83,7 +83,7 @@
       <div id="atMeter" class="at-meter" hidden><div></div></div>
       <div id="atOut" class="note at-out" hidden></div>
       <h3>Diagnostik</h3>
-      <p class="note">Rekod masa MatLex (apa yang didengar, berapa lama AI menjawab, sambungan PC, muat suara). Disimpan dalam phone 3 hari, kekal walaupun MatLex ditutup. Tiada kunci API atau isi perbualan penuh.</p>
+      <p class="note">Rekod masa MatLex (apa yang didengar, berapa lama AI menjawab, sambungan PC, muat suara). Disimpan dalam phone 3 hari, kekal walaupun MatLex ditutup. Tiada kata laluan atau isi perbualan penuh.</p>
       <div class="row-inline">${f.btn('btnDiagCopy', 'Salin log sesi ini')}${f.btn('btnDiagPrev', 'Salin log 3 hari')}${f.btn('btnDiagShow', 'Tunjuk 30 baris terakhir')}</div>
       <pre id="diagOut" class="diag-pre" hidden></pre>
       <h3>Data</h3>
@@ -195,7 +195,7 @@
         const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
         try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove();
       }
-      L.ui.toast(L.t(ok ? 'Log disalin. Tampal dalam chat Claude.' : 'Tak dapat salin. Tekan "Tunjuk" dan ambil gambar skrin.'), 4000);
+      L.ui.toast(L.t(ok ? 'Log disalin. Tampal dalam chat pembangun (Claude Code).' : 'Tak dapat salin. Tekan "Tunjuk" dan ambil gambar skrin.'), 4000);
     }
     if (id === 'btnBattery') L.native.openSettings('battery');
     if (id === 'btnLauncher') L.native.openSettings('launcher');
@@ -213,7 +213,7 @@
       let step = 0;
       const steps = [
         () => `<div class="looks lang-pick"><button class="look-opt ${L.S.uiLang !== 'en' ? 'on' : ''}" data-lang="ms" data-noi18n>Bahasa Melayu</button><button class="look-opt ${L.S.uiLang === 'en' ? 'on' : ''}" data-lang="en" data-noi18n>English</button></div>
-          <h1>Hai! Saya ${L.esc(L.S.botName)}.</h1><p>Saya robot companion awak. Mari kita kenal dulu.</p>
+          <h1>Hai! Saya ${L.esc(L.S.botName)}.</h1><p>Saya robot teman awak. Mari kita kenal dulu.</p>
           ${f.text('userName', 'Nama awak')}${f.text('botName', 'Nama saya (awak panggil nama ni untuk sembang)')}`,
         () => `<h1>Pilih rupa saya</h1><p>Boleh tukar bila-bila masa, atau suruh saya: "tukar gaya HUD".</p>${f.looks()}${f.sel('personality', 'Personaliti', [['campur', 'Campur (ikut situasi)'], ['ceria', 'Ceria & kelakar'], ['tenang', 'Tenang & sopan'], ['nakal', 'Nakal sikit']])}`,
         () => `<h1>Awak tinggal di mana?</h1><p>Untuk cuaca dan waktu solat ikut zon JAKIM.</p>${f.text('city', 'Bandar atau daerah')}`,

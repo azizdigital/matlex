@@ -37,7 +37,7 @@
     items: () => items.slice().sort((a, b) => a.at - b.at),
     add(kind, { text, at, inMinutes, repeat }) {
       const when = parseAt(at, inMinutes);
-      if (!when || when < Date.now() - 60000) return { ok: false, error: 'Masa tak faham atau dah lepas' };
+      if (!when || when < Date.now() - 60000) return { ok: false, error: 'Masa tidak difahami atau sudah lepas' };
       const it = { id: 'it-' + L.rid(), kind, at: when, text: (text || '').slice(0, 200), repeat: repeat || '', created: Date.now() };
       items.push(it); saveItems(); nativeSchedule(it);
       return { ok: true, id: it.id, at: new Date(when).toLocaleString('ms-MY'), when: L.fmtTime12(new Date(when)) };

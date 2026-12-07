@@ -92,18 +92,20 @@ function openFace() {
 }
 function toggleFace() { if (face && !face.isDestroyed() && face.isVisible()) face.hide(); else openFace(); }
 
+/* teks tray & dialog ikut bahasa panel */
+const T = (ms, en) => { try { return config.get().uiLang === 'en' ? en : ms; } catch (e) { return ms; } };
 function buildTray() {
   tray = new Tray(nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16 }));
   tray.setToolTip('MatLex Hub');
   const menu = () => Menu.buildFromTemplate([
-    { label: 'Buka panel MatLex Hub', click: () => openPanel() },
+    { label: T('Buka panel MatLex Hub', 'Open MatLex Hub panel'), click: () => openPanel() },
     { label: 'Pair phone (QR)', click: () => openPanel('pair') },
-    { label: 'Muka MatLex di PC', click: () => openFace() },
+    { label: T('Muka MatLex di PC', 'MatLex face on PC'), click: () => openFace() },
     { type: 'separator' },
-    { label: `Peranti bersambung: ${hub ? hub.clients.size : 0}`, enabled: false },
-    { label: 'Panggil MatLex (phone dengar)', click: () => hub && hub.broadcastOrPrimary({ t: 'command', name: 'listen' }) },
+    { label: `${T('Peranti bersambung', 'Connected devices')}: ${hub ? hub.clients.size : 0}`, enabled: false },
+    { label: T('Panggil MatLex (phone dengar)', 'Call MatLex (phone listens)'), click: () => hub && hub.broadcastOrPrimary({ t: 'command', name: 'listen' }) },
     { type: 'separator' },
-    { label: 'Keluar', click: () => { quitting = true; app.quit(); } }
+    { label: T('Keluar', 'Quit'), click: () => { quitting = true; app.quit(); } }
   ]);
   tray.setContextMenu(menu());
   tray.on('click', () => openPanel());
@@ -143,7 +145,7 @@ async function showSplash(done) {
 /* ---------- pengesahan di skrin PC (kebenaran "pc") ---------- */
 async function confirmOnPc(text) {
   const win = panel && !panel.isDestroyed() ? panel : null;
-  const opts = { type: 'question', buttons: ['Benarkan', 'Tolak'], defaultId: 1, cancelId: 1, title: 'MatLex Hub', message: text, noLink: true };
+  const opts = { type: 'question', buttons: [T('Benarkan', 'Allow'), T('Tolak', 'Deny')], defaultId: 1, cancelId: 1, title: 'MatLex Hub', message: T(text, text.replace(/^MatLex \((.+?)\) minta (.+)\. Benarkan\?$/, 'MatLex ($1) asks: $2. Allow?')), noLink: true };
   if (win) { win.show(); win.focus(); }
   /* tamat 30 s: tutup dialog juga (dulu dialog kekal di skrin walaupun sudah ditolak) */
   const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 30000);
@@ -193,7 +195,7 @@ async function boot() {
   focus = new Focus(config.get);
   jobs = new Jobs(config, async job => {
     const engine = ai.engineOf(job.engine || (config.get().ai || {}).engine);
-    const r = await ai.think(`${job.prompt}\n\n(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh MatLex. Maksimum 8 ayat. Tiada markdown.)`, { engine, claude, codex });
+    const r = await ai.think(`${job.prompt}\n\n${ai.spokenNote(config.get().uiLang, 8)}`, { engine, claude, codex });
     const target = hub.primary();
     if (target) target.send({ t: 'say', text: r.text.slice(0, 1500), emotion: 'happy' });
     else notify('MatLex · ' + job.label, r.text.slice(0, 250));
@@ -204,7 +206,7 @@ async function boot() {
 
   hub = new Hub({ config, cert: certInfo, pc, claude, codex, whisper, email, obs, jobs, focus, confirmOnPc });
   hub.on('log', e => toPanel('log', e));
-  hub.on('clients', list => { toPanel('clients', list); if (tray) tray.setToolTip(`MatLex Hub · ${list.length} peranti`); });
+  hub.on('clients', list => { toPanel('clients', list); if (tray) tray.setToolTip(`MatLex Hub · ${list.length} ${T('peranti', 'devices')}`); });
   hub.on('memory', () => toPanel('memory'));
   hub.on('jobs', () => toPanel('jobs'));
   hub.on('whisper', () => toPanel('whisper'));

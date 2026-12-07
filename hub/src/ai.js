@@ -27,4 +27,11 @@ async function think(prompt, { engine, claude, codex } = {}) {
 /* kod ralat untuk phone */
 const code = (e) => (e && e.code && ['notinstalled', 'nologin', 'quota', 'timeout', 'disabled', 'server'].includes(e.code)) ? e.code : 'server';
 
-module.exports = { ENGINES, NAME, engineOf, ask, think, code };
+/* arahan gaya jawapan yang akan dibacakan oleh phone (ikut bahasa panel Hub) */
+function spokenNote(lang, max) {
+  return lang === 'en'
+    ? `(Answer briefly in English, suitable for MatLex to read aloud.${max ? ` At most ${max} sentences.` : ''} No markdown.)`
+    : `(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh MatLex.${max ? ` Maksimum ${max} ayat.` : ''} Tiada markdown.)`;
+}
+
+module.exports = { ENGINES, NAME, engineOf, ask, think, code, spokenNote };
