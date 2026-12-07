@@ -395,7 +395,7 @@ handle('open', what => {
   if (typeof target === 'string' && fs.existsSync(target)) return shell.openPath(target);
   return 'tiada';
 });
-handle('openUrl', u => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
+handle('openUrl', u => { if (/^https:\/\//.test(u) || u === 'ms-settings:privacy-location') shell.openExternal(u); return true; });
 handle('copy', t => { clipboard.writeText(String(t)); return true; });
 handle('face', () => { openFace(); return true; });
 const loginArgs = () => app.isPackaged ? ['--hidden'] : [path.resolve(__dirname), '--hidden'];

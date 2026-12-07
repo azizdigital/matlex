@@ -7,7 +7,7 @@
 const os = require('os');
 const { execFile } = require('child_process');
 
-let ssidCache = { at: 0, value: '' };
+let ssidCache = { at: 0, value: '', why: '' };
 
 function ipv4s() {
   const out = [];
@@ -40,13 +40,20 @@ function currentSsid() {
       return;
     }
     execFile('netsh', ['wlan', 'show', 'interfaces'], { timeout: 4000, windowsHide: true }, (err, out) => {
-      let ssid = '';
-      if (!err) {
-        /* baris SSID hanya wujud bila bersambung (BSSID tak sepadan kerana ^\s*SSID) */
-        const m = String(out).match(/^\s*SSID\s*:\s*(.+)$/m);
-        if (m) ssid = m[1].trim();
-      }
-      ssidCache = { at: Date.now(), value: ssid }; resolve(ssid);
+      let ssid = '', why = '';
+      const text = String(out || '') + String((err && err.message) || '');
+      /* baris SSID hanya wujud bila bersambung (BSSID tak sepadan kerana ^\s*SSID) */
+      const m = String(out || '').match(/^\s*SSID\s*:\s*(.+)$/m);
+      if (m) ssid = m[1].trim();
+      /* Windows 11 24H2+: netsh perlukan kebenaran Lokasi untuk baca nama WiFi */
+      else if (/location|lokasi|ms-settings:privacy-location/i.test(text)) why = 'location';
+      if (ssid) { ssidCache = { at: Date.now(), value: ssid, why: '' }; return resolve(ssid); }
+      /* cara kedua (tanpa kebenaran Lokasi): nama profil rangkaian Windows bagi penyesuai WiFi = nama WiFi */
+      const ps = "(Get-NetConnectionProfile | Where-Object { $_.InterfaceAlias -match 'Wi-?Fi|WLAN|Wireless' } | Select-Object -First 1 -ExpandProperty Name)";
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 6000, windowsHide: true }, (e2, out2) => {
+        const name = !e2 ? String(out2 || '').trim().split(/\r?\n/)[0].trim() : '';
+        ssidCache = { at: Date.now(), value: name, why: name ? (why ? 'profile' : '') : why }; resolve(name);
+      });
     });
   });
 }
@@ -86,7 +93,7 @@ async function summary(cfg) {
   const ssid = await currentSsid();
   const trusted = !!ssid && (cfg.trustedWifi || []).some(s => s.toLowerCase() === ssid.toLowerCase());
   const list = ipv4s();
-  return { ssid, trusted, ips: list, hotspotOn: list.some(a => a.hotspot) };
+  return { ssid, trusted, ips: list, hotspotOn: list.some(a => a.hotspot), ssidWhy: ssidCache.why || '' };
 }
 
 module.exports = { ipv4s, currentSsid, allowed, pairUrls, summary, isLoopback, clean };

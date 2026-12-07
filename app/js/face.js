@@ -214,13 +214,15 @@
     document.body.style.background = F.bg();
     const W = cv.width, H = cv.height;
     octx.clearRect(0, 0, W, H);
-    const U = Math.min(W, H * 1.8) * cur.scale;
+    /* tablet menegak: mata MatLex/Minimal lebih besar & sedikit ke atas (dulu kecil di tengah skrin tinggi) */
+    const tallTab = H > W * 1.2 && Math.min(innerWidth, innerHeight) >= 700 && (look === 'matlex' || look === 'minimal');
+    const U = Math.min(W * (tallTab ? 1.38 : 1), H * 1.8) * cur.scale;
     const gap = U * 0.34;
     const bounce = emo.bounce ? Math.abs(Math.sin(t / 110)) * U * 0.03 * emo.bounce : 0;
     const bob = F.talking ? Math.sin(t / 160) * U * 0.006 : 0;
     const breathe = Math.sin(t / 1400) * U * 0.004;
     const cx = W / 2 + cur.lookX * U * 0.07 + F.shift.x * DPR;
-    const cy = H / 2 + cur.offY * H + cur.lookY * U * 0.05 - bounce + bob + breathe + F.shift.y * DPR;
+    const cy = H / 2 + (tallTab && !F.hudMode ? -0.06 : 0) * H + cur.offY * H + cur.lookY * U * 0.05 - bounce + bob + breathe + F.shift.y * DPR;
     const ehBase = U * 0.22 * cur.h;
 
     for (const side of [-1, 1]) {

@@ -71,6 +71,7 @@ async function loadStatus() {
   if (!status) return;
   $('verLabel').textContent = 'v' + status.version + ' · ' + status.name;
   const n = status.net;
+  if (typeof renderWifiNow === 'function' && $('wifiNow')) renderWifiNow();
   const netText = n.hotspotOn ? 'Hotspot PC aktif' : n.ssid ? (n.trusted ? `WiFi dipercayai: ${n.ssid}` : `WiFi tidak dipercayai: ${n.ssid}`) : 'Tiada WiFi';
   $('netBadge').textContent = netText; $('netBadge').className = 'badge ' + (n.hotspotOn || n.trusted ? 'ok' : 'warn');
   $('stNet').textContent = n.hotspotOn ? 'Hotspot' : n.trusted ? 'WiFi rumah' : n.ssid ? 'Disekat' : 'USB sahaja';
@@ -321,11 +322,30 @@ async function loadSettings() {
   for (const k of ['gmailPass', 'obsPass']) { const el = $('sec-' + k); el.value = ''; el.placeholder = status.secrets[k] ? '•••••••• (sudah disimpan; isi untuk tukar)' : el.placeholder.replace(/^•.*$/, ''); }
 }
 function renderWifi() {
+  if ($('wifiNow')) renderWifiNow();
   $('wifiList').innerHTML = (cfg.trustedWifi || []).map((w, i) => `<span class="chip">${esc(w)}<button data-w="${i}" title="Buang">×</button></span>`).join('') || '<span class="muted small">Tiada WiFi dipercayai.</span>';
 }
-$('wifiList').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { cfg.trustedWifi.splice(+b.dataset.w, 1); renderWifi(); } });
-$('btnWifiAdd').onclick = () => { const v = $('wifiNew').value.trim(); if (v && !cfg.trustedWifi.includes(v)) { cfg.trustedWifi.push(v); $('wifiNew').value = ''; renderWifi(); } };
-$('btnWifiCurrent').onclick = () => { const s = status && status.net.ssid; if (!s) return toast('PC tidak bersambung ke WiFi', true); if (!confirm(`Percayai WiFi "${s}"? Jangan lakukan ini untuk WiFi kafe atau awam.`)) return; if (!cfg.trustedWifi.includes(s)) cfg.trustedWifi.push(s); renderWifi(); };
+/* senarai WiFi disimpan TERUS (dulu perlu tekan "Simpan tetapan", ramai terlepas langkah itu) */
+async function saveWifi(msg) {
+  renderWifi();
+  if (await safe(() => call('setConfig', { trustedWifi: cfg.trustedWifi }), msg)) await loadStatus();
+}
+function renderWifiNow() {
+  const n = (status && status.net) || {};
+  $('wifiNow').textContent = n.ssid ? `WiFi PC sekarang: ${n.ssid}${n.trusted ? ' ✓ dipercayai' : ''}` : 'PC tidak bersambung ke WiFi (atau nama WiFi tidak dapat dibaca).';
+  $('wifiHint').hidden = n.ssidWhy !== 'location' && n.ssidWhy !== 'profile';
+}
+$('btnWifiLoc').onclick = () => call('openUrl', 'ms-settings:privacy-location');
+$('wifiList').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { cfg.trustedWifi.splice(+b.dataset.w, 1); saveWifi('WiFi dibuang'); } });
+$('btnWifiAdd').onclick = () => { const v = $('wifiNew').value.trim(); if (v && !cfg.trustedWifi.includes(v)) { cfg.trustedWifi.push(v); $('wifiNew').value = ''; saveWifi(`WiFi "${v}" dipercayai`); } };
+$('btnWifiCurrent').onclick = async () => {
+  await loadStatus();   // baca semula nama WiFi (mungkin baru bertukar)
+  const s = status && status.net.ssid; renderWifiNow();
+  if (!s) return toast(status && status.net.ssidWhy === 'location' ? 'Windows sekat nama WiFi: hidupkan Lokasi (lihat nota)' : 'PC tidak bersambung ke WiFi', true);
+  if (!confirm(`Percayai WiFi "${s}"? Jangan lakukan ini untuk WiFi kafe atau awam.`)) return;
+  if (!cfg.trustedWifi.some(w => w.toLowerCase() === s.toLowerCase())) cfg.trustedWifi.push(s);
+  saveWifi(`WiFi "${s}" dipercayai`);
+};
 $('btnSaveSettings').onclick = async () => {
   const perms = {}; document.querySelectorAll('[data-perm]').forEach(s => { perms[s.dataset.perm] = s.value; });
   const patch = {

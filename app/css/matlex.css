@@ -218,3 +218,109 @@ video.mirror { transform: scaleX(-1); }
 .at-meter { height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); margin-top: 10px; overflow: hidden; }
 .at-meter > div { height: 100%; width: 0; background: var(--eye); transition: width .1s; }
 .at-out { font-size: 13.5px; color: var(--text); background: color-mix(in srgb, var(--eye) 6%, transparent); border: 1px solid color-mix(in srgb, var(--eye) 25%, transparent); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
+
+/* ---------------- tablet (skrin besar, contoh Mi Pad 6) ----------------
+   Hanya bila KEDUA-DUA sisi ≥ 700 px: phone (P30, 360 px tinggi/lebar) tidak terjejas.
+   Tulisan & butang lebih besar, Deck tidak lagi jadi tiang, Settings di tengah. */
+@media (min-width: 700px) and (min-height: 700px) {
+  svg { width: 28px; height: 28px; }
+  #statusbar { font-size: 16px; left: 28px; right: 28px; top: max(16px, env(safe-area-inset-top)); }
+  #dot { width: 11px; height: 11px; }
+  #bubble { width: min(calc(100vw - 220px), 1000px); bottom: max(32px, env(safe-area-inset-bottom)); }
+  #userText { font-size: clamp(17px, 2.6vmin, 24px); margin-bottom: 8px; }
+  #botText { font-size: clamp(24px, 3.8vmin, 38px); line-height: 1.35; }
+  body[data-look="pixel"] #botText { font-size: clamp(28px, 4.4vmin, 42px); }
+  #controls { gap: 16px; right: max(22px, env(safe-area-inset-right)); }
+  .ctl { width: 68px; height: 68px; }
+  .sheet-small { right: 104px; min-width: 260px; padding: 8px; border-radius: 18px; }
+  .sheet-small button { font-size: 20px; padding: 16px 20px; }
+  #typebar { width: min(90vw, 900px); bottom: max(24px, env(safe-area-inset-bottom)); }
+  #typebar input { font-size: 21px; padding: 17px 22px; border-radius: 32px; }
+
+  /* jam & solat */
+  .panel-screen { padding: 28vh 130px 40px 48px; gap: 40px; }   /* atas: di bawah mata; kanan: ruang butang kawalan */
+  #bigClock { font-size: clamp(110px, 22vmin, 220px); }
+  #bigDate { font-size: 26px; }
+  #weatherLine { font-size: 23px; margin-top: 10px; }
+  .clock-side { flex: 0 0 420px; }
+  .card { padding: 22px 26px; border-radius: 22px; }
+  .card-head { font-size: 15px; }
+  .next-prayer { font-size: 24px; margin: 8px 0 14px; }
+  .prow { font-size: 20px; padding: 10px 14px; border-radius: 12px; }
+  .item-chip { font-size: 18px; padding: 12px 18px; max-width: 620px; border-radius: 14px; }
+  #pomoBox { max-width: 620px; padding: 16px 20px; } #pomoPhase { font-size: 16px; } #pomoTime { font-size: 52px; }
+
+  /* skrin penuh */
+  .screen { padding: max(22px, env(safe-area-inset-top)) 32px 28px; }
+  .scr-head { gap: 16px; min-height: 60px; }
+  .scr-head h2 { font-size: 28px; }
+  .back { width: 58px; height: 58px; border-radius: 16px; font-size: 32px; }
+  .hint { font-size: 15px; }
+  .tab { height: 44px; padding: 0 20px; font-size: 16px; }
+  .deck-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: 170px; align-content: start; gap: 16px; margin-top: 18px; }
+  .deck-btn { font-size: 18px; gap: 12px; border-radius: 20px; }
+  .deck-btn svg { width: 42px; height: 42px; }
+  .deck-btn .tag { font-size: 13px; top: 10px; right: 12px; }
+  .app-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 18px; }
+  .app-card { padding: 20px 22px; border-radius: 20px; }
+  .app-card b { font-size: 21px; margin-bottom: 6px; } .app-card span { font-size: 16px; }
+  .meet-top { gap: 20px; margin: 16px 0; } #meetTime { font-size: 32px; }
+  .meet-body { gap: 24px; }
+  .meet-item { font-size: 16px; padding: 14px 16px; } .meet-item b { font-size: 18px; } .meet-item .st { font-size: 15px; }
+  .meet-item .acts button { font-size: 15px; padding: 8px 14px; border-radius: 18px; }
+  .seg { font-size: 19px; padding: 12px 0; gap: 16px; } .seg time { font-size: 15px; width: 64px; }
+  .mem { font-size: 19px; padding: 14px 0; } .mem button { font-size: 16px; } .mem .secret { font-size: 13px; }
+  #audioBar { top: 64px; font-size: 17px; } #audioBar .ctl { width: 46px; height: 46px; }
+
+  /* butang & borang */
+  .pill-btn { height: 56px; padding: 0 26px; font-size: 18px; border-radius: 16px; }
+  .pill-btn.big { height: 72px; font-size: 22px; padding: 0 36px; }
+  select, input[type=text], input[type=password], input[type=number] { height: 56px; font-size: 19px; border-radius: 14px; padding: 0 16px; }
+  .chk { font-size: 17px; }
+  .note { font-size: 15px; }
+
+  /* settings: satu lajur di tengah skrin */
+  .settings { width: 100%; max-width: 860px; margin: 0 auto; padding: 0 4px 60px; }
+  .settings h3 { font-size: 15px; margin: 32px 0 12px; }
+  .field { max-width: none; gap: 8px; margin-bottom: 18px; }
+  .field label { font-size: 19px; } .field small { font-size: 15px; }
+  .switch { max-width: none; font-size: 19px; padding: 16px 0; }
+  .switch input { width: 28px; height: 28px; }
+  .looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .look-opt { width: auto; height: 116px; font-size: 17px; border-radius: 16px; }
+  .lang-pick { grid-template-columns: repeat(2, 1fr); }
+  .meter { max-width: none; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .meter div { font-size: 15px; padding: 14px 16px; } .meter b { font-size: 26px; }
+  .diag-pre { font-size: 13px; max-height: 320px; }
+  .at-out { font-size: 16px; }
+
+  /* dialog, alarm, mula, setup */
+  .dlg { width: min(680px, 100%); padding: 28px; border-radius: 22px; }
+  .dlg p { font-size: 21px; }
+  .dlg-btns { gap: 14px; margin-top: 16px; }
+  #alarmText { font-size: 32px; max-width: 900px; }
+  #toast { top: 76px; font-size: 18px; padding: 14px 22px; border-radius: 16px; }
+  .start-btn { font-size: 26px; padding: 20px 40px; border-radius: 40px; }
+  .start-sub { font-size: 17px; }
+  .setup-body { max-width: 780px; gap: 18px; padding: 24px; }
+  .setup-body h1 { font-size: 36px; }
+  .setup-body p { font-size: 19px; }
+  .steps span { width: 32px; height: 5px; }
+  #busyBar { font-size: 16px; min-width: 240px; max-width: min(80vw, 700px); padding: 8px 16px 9px; top: calc(max(16px, env(safe-area-inset-top)) + 28px); }
+  .qb-head { font-size: 22px; } .qb-deg { font-size: 56px; } .qb-info { max-width: 440px; font-size: 19px; }
+  #camHint { font-size: 19px; }
+}
+/* tablet menegak: butang kawalan di bawah, sari kata di atasnya */
+@media (min-width: 700px) and (min-height: 700px) and (orientation: portrait) {
+  #bubble { width: calc(100vw - 80px); bottom: 150px; }
+  #controls { right: 50%; bottom: max(36px, env(safe-area-inset-bottom)); }
+  .sheet-small { right: 50%; bottom: 130px; }
+  /* jam di tengah, di bawah mata; kad solat ikut tinggi isi */
+  .panel-screen { padding: 25vh 48px 260px; align-items: stretch; gap: 28px; }
+  .prow { padding: 7px 14px; }
+  .card { padding: 18px 24px; }
+  .clock-main { align-items: center; text-align: center; flex: none; }
+  .clock-side { flex: none; }
+  #nextItems { align-items: stretch; width: 100%; max-width: 620px; align-self: center; }
+  .meet-list { max-height: 34vh; }
+}
