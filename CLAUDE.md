@@ -30,6 +30,13 @@ MATLEX = Modular Adaptive Thinking, Learning & Execution. Disalin dari Lekir (az
 ## Mesyuarat
 - Phone merakam (`MeetingStore.java`, `meeting.js`). Tiada Whisper dalam phone. Hub transkrip dengan whisper.cpp; jika PC tiada, fail dihantar bila bersambung. Rakaman di phone dipadam hanya selepas `recSaved` dengan `complete` dan `seconds` sepadan.
 
+## Ketahanan (ranap)
+- Kamera latar (mata ikut muka, isyarat tangan) MATI secara lalai: kamera WebView ranap (SIGABRT, benang `VideoCaptureCam`, "destroyed mutex") bila dihentikan/dimulakan. Jangan hidupkan semula secara lalai tanpa uji tahan lama.
+- Renderer mati: `MainActivity` bina semula WebView sahaja (jeda makin panjang, `?safe=1` selepas 3 kali); jangan guna `recreate()`.
+- Diagnosis: `Diag.java` (sentinel sesi, jejak langkah native, logcat sendiri), `Bridge.lastCrash` + `ApplicationExitInfo` (Android 11+) → baris "DIBUKA SEMULA" dalam log diagnostik. Hub: `ralat.log`, `chromium.log`, minidump dalam `<data>/crash`.
+- Uji tahan lama: `.github/workflows/apk-soak.yml` (`scripts/ci/soak-apk.sh`); setiap APK juga dibuka dalam emulator (job `smoke` dalam `android.yml`) sebelum Release.
+- Fon dibungkus dalam `app/fonts` (tiada Google Fonts: permintaan tergantung = skrin hitam).
+
 ## Peraturan
 - Jangan commit rahsia: keystore, `.env`, kunci API, `config.json` hub. Keystore dalam repo hanya versi disulitkan (`android/signing/matlex.jks.enc`, kunci sama dengan Lekir, alias `lekir`, rahsia CI `MATLEX_SIGN_PASS` diset oleh pemilik).
 - Tindakan berisiko (tutup PC, emel, push, taip) mesti ada pengesahan pemilik.
