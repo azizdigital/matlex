@@ -2,6 +2,8 @@
 
 ## Phone
 
+**MatLex tertutup sendiri / skrin hitam.** Lepas MatLex dibuka semula, Settings › Diagnostik › *Salin log sesi ini* dan tampal kepada pembangun: baris *DIBUKA SEMULA* menunjukkan sebabnya (ranap native, memori, beku, renderer). Kamera latar (mata ikut muka, isyarat tangan) kini mati secara lalai kerana kamera WebView boleh meranapkan app; jika awak hidupkan semula di Settings › Kamera dan MatLex mula tertutup sendiri, matikan semula.
+
 **MatLex tak dengar "MatLex" / wake word berhenti.** Huawei: Settings › Battery › App launch › MatLex › Manage manually (hidupkan semua). Pastikan MatLex ada kebenaran mikrofon. Mod mikrofon boleh ditukar ke *Tekan untuk cakap sahaja* di Settings › Suara › Mikrofon.
 
 **Bunyi "tit" setiap kali MatLex mula dengar.** MatLex senyapkan bunyi itu secara automatik dalam mod wake word. Jika masih ada, Google app › Settings › Voice › matikan bunyi.
@@ -19,6 +21,8 @@
 **Tak boleh pasang APK baharu ("app not installed").** APK lama ditandatangani dengan kunci lain. Buang MatLex lama dulu (ingatan dalam phone akan hilang; ingatan dikongsi di Hub kekal).
 
 ## Sambungan PC
+
+**MatLex Hub tertutup sendiri / tetingkap hitam.** Butiran disimpan dalam folder data Hub (Panel › Tetapan › Folder data hub): `ralat.log`, `chromium.log` dan folder `crash`. Cuba Panel › Tetapan › *Matikan pecutan GPU*, kemudian mula semula Hub.
 
 **Phone tak boleh sambung ke Hub.**
 1. Panel Hub › Utama: semakan "Rangkaian selamat" mesti ✓. Di kafe, guna hotspot PC.
