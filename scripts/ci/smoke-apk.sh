@@ -29,5 +29,11 @@ grep -i "has died\|am_kill\|am_proc_died\|Killing [0-9]*:my.matlex\|lowmemorykil
 echo "===== [$L] MatLex / chromium ralat ====="
 grep -i "my.matlex\|MatLex\|chromium.*error\|ActivityManager.*matlex\|am_crash\|ANR" $OUT/$L-logcat.txt | head -80 || true
 adb shell dumpsys activity processes | grep -i matlex | head || true
+# emulator: Google Play services (gms.persistent) mula semula sejurus selepas boot dan Android bunuh app yang guna
+# penyedia fonnya (WebView). Itu bukan ranap MatLex: ulang sekali.
+if [ "$FAIL" = 1 ] && [ -z "${SMOKE_RETRY:-}" ] && grep -q "in dying proc com.google.android.gms" $OUT/$L-logcat.txt; then
+  echo "[$L] dibunuh kerana Google Play services emulator mula semula (bukan ranap MatLex): ulang sekali"; sleep 20
+  SMOKE_RETRY=1 exec bash "$0" "$@"
+fi
 if [ "$FAIL" = 1 ]; then echo "::error::[$L] MatLex ranap atau mati semasa dibuka dalam emulator"; exit 1; fi
 echo "[$L] LULUS: MatLex terus hidup 45 s"
