@@ -27,3 +27,6 @@
 Perkhidmatan luar: ChatGPT (melalui Codex CLI, akaun pengguna), Claude (melalui Claude Code, pelan Pro pengguna), Google SpeechRecognizer & TTS (dalam phone), [waktusolat.app](https://waktusolat.app) (waktu solat JAKIM), [Open-Meteo](https://open-meteo.com) (cuaca, CC BY 4.0), DuckDuckGo (carian).
 
 Idea reka bentuk diilhamkan oleh beberapa projek sumber terbuka yang dikongsi pemilik (antaranya deskbuddy, REA dan PhoneBox, berlesen MIT). Tiada kod projek berlesen AGPL disalin; semua kod MatLex ditulis sendiri.
+
+## Fon (app/fonts)
+Inter, Space Grotesk, Rajdhani, Silkscreen dan VT323 (fail woff2 dari pakej npm @fontsource), lesen SIL Open Font License 1.1 (`app/fonts/LICENSE-OFL.txt`). Dibungkus dalam app supaya MatLex tidak bergantung pada Google Fonts semasa dibuka.

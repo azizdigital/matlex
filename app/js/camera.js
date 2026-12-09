@@ -38,7 +38,9 @@
   async function sync() {
     while (opening) await opening.catch(() => {});
     if (!owners.size) return;
-    const f = want(); if (stream && f === facing) return;
+    /* aliran kamera mati ("ended": kamera diambil app lain / phone tidur): buka semula, jangan anggap masih hidup */
+    const live = stream && stream.getVideoTracks().some(t => t.readyState === 'live');
+    const f = want(); if (live && f === facing) return;
     opening = open(f); try { await opening; } finally { opening = null; }
     /* semua pengguna berhenti semasa kamera sedang dibuka: tutup semula (dulu kamera kekal hidup) */
     if (!owners.size && stream) { stream.getTracks().forEach(t => t.stop()); stream = null; clearInterval(loop); loop = 0; }

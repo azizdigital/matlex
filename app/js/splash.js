@@ -99,7 +99,8 @@
     function frame() {
       if (!alive) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
-      if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+      const cw = Math.round(W * dpr), ch = Math.round(H * dpr);   // DPR pecahan (Windows 125%): dulu kanvas dicipta semula setiap bingkai
+      if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = getT();
       /* kedudukan gelang dikira oleh layout() supaya tidak menindan tulisan */
@@ -176,7 +177,7 @@
   function play(o = {}) {
     if (busy) return busy;
     const total = (o.ms || 5000) / 1000, igniteAt = total * 0.7;
-    const color = o.color || '#8CFF1A';
+    const color = /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#38C6FF';   // warna tidak sah = addColorStop membaling ralat
     const lines = o.lines || [];
     busy = new Promise(resolve => {
       if (!document.getElementById('lkSplashCss')) { const st = el('style'); st.id = 'lkSplashCss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -194,6 +195,13 @@
       root.appendChild(el('div', 'credit', 'DESIGNED BY <b>AZIZ MOHAMAD</b>'));
       root.appendChild(el('div', 'skip', 'TAP TO SKIP'));
       document.body.appendChild(root);
+      /* pengaman: ralat di bawah atau animasi tersekat tidak boleh meninggalkan lapisan splash di skrin selama-lamanya */
+      let gone = false;
+      const kill = () => { if (gone) return; gone = true; clearTimeout(hard); try { root.remove(); } catch (x) {} busy = null; resolve(); };
+      const hard = setTimeout(kill, total * 1000 + 4000);
+      root.addEventListener('click', () => { if (!started) kill(); });
+      let started = false;
+      try {
 
       const head = o.mode === 'reboot' ? ['> MEMORY CORE REBOOT REQUESTED', '> AUTHORIZATION ........ GRANTED'] : ['> BOOT SEQUENCE INITIATED'];
       const all = head.map(h => [h]).concat(lines.map(l => l)).concat([[o.mode === 'reboot' ? '> REBOOT COMPLETE' : '> ALL SYSTEMS OPERATIONAL']]);
@@ -247,14 +255,16 @@
         if (done) return; done = true; cancelAnimationFrame(tick);
         root.classList.add('hide'); stopSound();
         window.removeEventListener('resize', layout);
-        setTimeout(() => { stopDraw(); root.remove(); busy = null; resolve(); }, 480);
+        setTimeout(() => { try { stopDraw(); } catch (x) {} kill(); }, 480);
       };
       root.addEventListener('click', finish);
       root.addEventListener('touchstart', finish, { passive: true });
+      started = true;
       tick = requestAnimationFrame(step);
+      } catch (e) { try { window.L && L.diag && L.diag.mark('ralat splash', String(e && e.message || e).slice(0, 120)); } catch (x) {} kill(); }
     });
     return busy;
   }
 
-  window.MatLexSplash = { play, active: () => !!busy };
+  window.MatLexSplash = { play, active: () => !!busy, abort: () => { const r = document.getElementById('lkSplash'); if (r) r.remove(); busy = null; } };
 })();

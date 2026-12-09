@@ -162,10 +162,13 @@
   P.summary = () => P.today.filter(p => p.key !== 'imsak').map(p => `${p.name} ${L.fmtTime(new Date(p.at))}`).join(', ');
 
   /* peringatan sebelum waktu + bila masuk waktu */
+  /* rekod "sudah diumumkan" dalam memori (sumber sebenar); storan hanya salinan (storan penuh = jangan ulang azan setiap 15 s) */
+  let firedMem = null;
   setInterval(() => {
     if (!P.ready) return;
     const now = Date.now(), day = L.localDay();
-    const fired = L.store.get('prayerFired', {}); if (fired.day !== day) { fired.day = day; fired.k = []; }
+    const fired = firedMem || (firedMem = L.store.get('prayerFired', {})); if (fired.day !== day) { fired.day = day; fired.k = []; }
+    if (!Array.isArray(fired.k)) fired.k = [];
     for (const p of P.today) {
       if (p.key === 'imsak' || p.key === 'syuruk') continue;
       const before = p.at - L.S.prayerBefore * 60000;

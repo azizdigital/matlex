@@ -18,7 +18,26 @@
   /* ---------- storage ---------- */
   L.store = {
     get(k, d) { try { const v = localStorage.getItem('matlex.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('matlex.' + k, JSON.stringify(v)); } catch (e) {} },
+    set(k, v) {
+      const str = JSON.stringify(v);
+      try { localStorage.setItem('matlex.' + k, str); return true; }
+      catch (e) {
+        /* storan penuh: simpanan gagal senyap (dulu azan berulang setiap 15 s, alarm hilang). Kosongkan ruang & cuba lagi */
+        L.store.free();
+        try { localStorage.setItem('matlex.' + k, str); return true; } catch (e2) { try { L.diag && L.diag.mark('ralat storan', 'penuh: ' + k); } catch (x) {} return false; }
+      }
+    },
+    free() {
+      try {
+        const now = new Date(), keep = [`${now.getFullYear()}-${now.getMonth() + 1}`, `${now.getFullYear()}-${now.getMonth() + 2}`];
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i) || '';
+          if (/^matlex\.prayer\./.test(key) && !keep.some(m => key.endsWith(m)) && /\d{4}-\d{1,2}$/.test(key)) localStorage.removeItem(key);   // waktu solat bulan lama
+        }
+        const h = localStorage.getItem('matlex.diag.hist');   // log diagnostik: simpan separuh terbaru
+        if (h && h.length > 200000) { const a = JSON.parse(h); localStorage.setItem('matlex.diag.hist', JSON.stringify(a.slice(-Math.floor(a.length / 3)))); }
+      } catch (e) {}
+    },
     del(k) { try { localStorage.removeItem('matlex.' + k); } catch (e) {} }
   };
 
@@ -67,7 +86,7 @@
   L.$ = id => document.getElementById(id);
   L.sleep = ms => new Promise(r => setTimeout(r, ms));
   L.rid = rid;
-  L.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  L.clamp = (v, a, b) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : a;   // NaN → had bawah (NaN melekat dalam animasi)
   L.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   L.normalize = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   L.lev = (a, b) => {

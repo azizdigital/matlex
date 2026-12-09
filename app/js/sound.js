@@ -58,12 +58,15 @@
   };
 
   /* ---- fail azan awak sendiri, disimpan dalam IndexedDB ---- */
+  let dbP = null;   // satu sambungan sahaja (dulu sambungan baharu setiap akses, tidak pernah ditutup)
   function db() {
-    return new Promise((res, rej) => {
+    if (!dbP) dbP = new Promise((res, rej) => {
       const r = indexedDB.open('matlex', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('files');
-      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      r.onsuccess = () => { const d = r.result; d.onclose = () => { dbP = null; }; d.onversionchange = () => { d.close(); dbP = null; }; res(d); };
+      r.onerror = () => { dbP = null; rej(r.error); };
     });
+    return dbP;
   }
   S.saveFile = async (key, blob) => {
     const d = await db();

@@ -46,7 +46,7 @@
     const p = window.MatLexSplash ? window.MatLexSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || (L.face ? L.face.color() : '#38C6FF'), logo: 'icons/logo.png', ms: 5000 }) : Promise.resolve();
     setTimeout(() => { const c = $('bootCover'); if (c) c.remove(); }, 300);
     /* splash tidak boleh menahan permulaan selama-lamanya (contoh: audio/animasi tersekat) */
-    return Promise.race([Promise.resolve(p).catch(() => {}), L.sleep(12000)]);
+    return Promise.race([Promise.resolve(p).catch(() => {}), L.sleep(12000).then(() => { if (window.MatLexSplash && MatLexSplash.abort) MatLexSplash.abort(); })]);
   }
   async function rebootMemory() {
     L.tts.stop();
@@ -65,8 +65,14 @@
   function activity() {
     lastActivity = Date.now();
     if (F.hudMode && U.screen() === 'home' && $('setup').hidden) U.setHud(false);
-    if (sleeping) { sleeping = false; F.setEmotion('sleepy', 1200); }
+    if (sleeping) { sleeping = false; F.setEmotion('sleepy', 1200); L.diag && L.diag.mark('bangun dari tidur'); }
     setDim(0);
+  }
+  /* muka PC: papan kekunci / tetikus juga bangunkan (dulu hanya klik pada muka; skrin hitam disangka ranap) */
+  if (L.electron) {
+    let lastMove = 0;
+    document.addEventListener('keydown', () => activity());
+    document.addEventListener('mousemove', () => { const n = Date.now(); if (n - lastMove > 1000) { lastMove = n; activity(); } });
   }
   function setDim(level) {
     const d = $('dim'); d.classList.toggle('on', level === 1); d.classList.toggle('off', level === 2);
@@ -302,6 +308,7 @@
   });
   L.on('prayerSoon', (p) => announce(`${L.S.prayerBefore} minit lagi masuk waktu ${p.name}.`, 'happy'));
   L.on('prayerTime', (p) => {
+    activity();   // skrin tidur / malap: bangun untuk waktu solat
     U.bubble('', L.t(`Dah masuk waktu ${p.name}.`), 15000); F.setEmotion('happy', 6000);
     if (L.S.azan) { A.pauseListening('azan'); L.sound.azan(p.key === 'fajr', () => A.resumeListening('azan')); }
     else announce(`Dah masuk waktu ${p.name}.`, 'happy');
@@ -360,7 +367,7 @@
       if (!F.hudMode && idle > L.S.idleSec * 1000) { U.setHud(true); U.hideBubble(); }
       if (L.S.dimIdle && idle > L.S.idleSec * 3000 && !$('dim').classList.contains('on') && !sleeping) setDim(1);
       const night = h >= 23 || h < 6;
-      if (L.S.nightSleep && night && !sleeping && idle > L.S.idleSec * 2000) { sleeping = true; U.setHud(false); L.sound.chirp('sleep'); setDim(2); }
+      if (L.S.nightSleep && night && !sleeping && idle > L.S.idleSec * 2000) { sleeping = true; L.diag && L.diag.mark('tidur malam'); U.setHud(false); L.sound.chirp('sleep'); setDim(2); }
       if (sleeping && !night) { sleeping = false; setDim(0); }
     }
   }, 1000);
@@ -422,8 +429,12 @@
     if (!$('appViewer').hidden) { U.closeApp(); scheduleWake(); return true; }
     if (U.screen() !== 'home') { U.show('home'); return true; }
     if (F.hudMode) { U.setHud(false); return true; }
+    /* skrin utama: tekan Kembali dua kali untuk sorok MatLex (dulu sekali tekan / leret tepi = app hilang, disangka tutup) */
+    const n = Date.now();
+    if (n - lastBack > 2500) { lastBack = n; U.toast(L.t('Tekan Kembali sekali lagi untuk sorok MatLex')); return true; }
     return false;
   };
+  let lastBack = 0;
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !L.native) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.MatLex = L; /* untuk ujian & debugging */
 })();

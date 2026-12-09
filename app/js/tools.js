@@ -130,7 +130,7 @@
       run: () => { setTimeout(() => L.app.rebootMemory(), 400); return { ok: true, note: 'Say a very short line like "Reboot memory core? Please confirm." The screen shows the confirmation.' }; } },
     { name: 'show_screen', description: 'Show a MatLex screen: home, clock, deck, apps, meeting, settings.',
       parameters: obj({ name: S('STRING', 'home|clock|deck|apps|meeting|settings') }, ['name']),
-      run: a => { L.ui.show(a.name); return { ok: true }; } },
+      run: a => { const n = ['home', 'clock', 'deck', 'apps', 'meeting', 'settings'].includes(a.name) ? a.name : 'home'; L.ui.show(n, { prayer: n === 'clock' }); return { ok: n === a.name }; } },
     { name: 'set_style', description: 'Change MatLex\'s look: matlex (the logo eyes, default), minimal, hud or pixel.',
       parameters: obj({ look: S('STRING', 'matlex|minimal|hud|pixel') }, ['look']),
       run: a => { if (!['matlex', 'minimal', 'hud', 'pixel'].includes(a.look)) return { ok: false }; L.S.look = a.look; L.save(); L.ui.applyLook(); return { ok: true }; } },

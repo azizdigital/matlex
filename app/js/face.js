@@ -6,7 +6,9 @@
   const off = document.createElement('canvas'), octx = off.getContext('2d');
   let DPR = 1;
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+    /* skrin besar (tablet): resolusi kanvas lebih rendah. Cahaya (shadowBlur) seluruh skrin setiap bingkai = kerja berat */
+    const big = innerWidth * innerHeight > 700000;
+    DPR = Math.min(window.devicePixelRatio || 1, big ? 1.25 : 1.75);
     cv.width = off.width = Math.round(innerWidth * DPR);
     cv.height = off.height = Math.round(innerHeight * DPR);
   }
@@ -186,8 +188,8 @@
 
   function frame(t) {
     requestAnimationFrame(frame);
-    /* jimat bateri: 45 fps bila bercakap/beremosi, 30 fps bila biasa, 15 fps bila tidur */
-    const nm = F.current(), minDt = F.talking || (nm !== 'neutral' && nm !== 'sleep' && nm !== 'listening') ? 22 : nm === 'sleep' ? 66 : 33;
+    /* jimat bateri & CPU: ~36 fps bila bercakap/beremosi, ~24 fps bila biasa, 15 fps bila tidur */
+    const nm = F.current(), minDt = F.talking || (nm !== 'neutral' && nm !== 'sleep' && nm !== 'listening') ? 27 : nm === 'sleep' ? 66 : 41;
     const dt = t - lastFrame; if (dt < minDt) return; lastFrame = t;
     if (!cv.width || !cv.height || !off.width || !off.height) { resize(); return; }   // WebView belum susun atur (saiz 0)
     if (L.isHidden()) return;
@@ -198,6 +200,10 @@
     target.lookY = ('lookY' in emo) ? emo.lookY : F.gaze.y;
     if (F.hudMode) { target.scale = 0.42; target.offY = -0.3; }
     for (const key in BASE) cur[key] += (target[key] - cur[key]) * k;
+    /* satu nilai NaN (contoh pandangan kamera) melekat selama-lamanya dan membekukan/menghitamkan muka: pulihkan */
+    for (const key in BASE) if (!Number.isFinite(cur[key])) cur[key] = BASE[key];
+    if (!Number.isFinite(F.gaze.x)) F.gaze.x = 0; if (!Number.isFinite(F.gaze.y)) F.gaze.y = 0;
+    if (!Number.isFinite(F.shift.x)) F.shift.x = 0; if (!Number.isFinite(F.shift.y)) F.shift.y = 0;
 
     if (t > nextBlink && !emo.shape) { blinkPhase = t; nextBlink = t + 1800 + Math.random() * 4200; if (Math.random() < 0.18) nextBlink = t + 260; }
     const bt = t - blinkPhase; blink = Math.max(0.06, bt < 70 ? 1 - bt / 70 : bt < 150 ? (bt - 70) / 80 : 1);
@@ -211,6 +217,7 @@
     } else speechTarget = 0;
     speechAmp += (speechTarget - speechAmp) * Math.min(1, dt / 60);
 
+    try {
     document.body.style.background = F.bg();
     const W = cv.width, H = cv.height;
     octx.clearRect(0, 0, W, H);
@@ -265,7 +272,14 @@
     ctx.save();
     if (look !== 'pixel') { ctx.shadowColor = col; ctx.shadowBlur = U * 0.05; }
     ctx.drawImage(off, 0, 0); ctx.restore();
+    } catch (e) {
+      /* lukisan gagal: tetapkan semula keadaan supaya bingkai seterusnya pulih (jangan beku / hitam) */
+      for (const key in BASE) cur[key] = BASE[key];
+      try { ctx.restore(); octx.globalCompositeOperation = 'source-over'; octx.globalAlpha = 1; } catch (x) {}
+      if (!drawErr++) L.diag && L.diag.mark('ralat muka', String(e && e.message || e).slice(0, 120));
+    }
   }
+  let drawErr = 0;
   requestAnimationFrame(frame);
 
   /* OLED: anjak sedikit setiap 2 minit supaya piksel tak "terbakar" */
