@@ -3,7 +3,7 @@ name: Bina APK MatLex
 on:
   push:
     branches: [main, 'wip/**']
-    paths: ['android/**', 'app/**', 'scripts/kws/**', 'scripts/vendor-mediapipe.sh', '.github/workflows/android.yml']
+    paths: ['android/**', 'app/**', 'scripts/kws/**', 'scripts/vendor-mediapipe.sh', 'scripts/ci/**', '.github/workflows/android.yml']
 # JANGAN namakan semula fail ini: versionCode APK = run_number workflow ini (bermula semula jika fail baharu).
   workflow_dispatch:
 
