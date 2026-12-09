@@ -43,6 +43,8 @@ echo "===== [$L] RINGKASAN: proses bertukar $RESTARTS kali ====="
 echo "--- ranap (crash buffer) ---"; head -120 $OUT/$L-crash.txt
 echo "--- native / Java / renderer ---"
 grep -n "Fatal signal\|FATAL EXCEPTION\|backtrace\|#0[0-9] pc\|Abort message\|Render process\|renderer mati\|RenderProcessGone\|lowmemorykiller\|Killing .*matlex\|am_kill.*matlex\|am_proc_died.*matlex\|ANR in\|beku >10" $OUT/$L-logcat.txt | head -120
+echo "--- konteks sebelum setiap ranap (40 baris) ---"
+grep -n "Fatal signal\|FATAL EXCEPTION" $OUT/$L-logcat.txt | cut -d: -f1 | while read n; do s=$((n>40?n-40:1)); sed -n "${s},${n}p" $OUT/$L-logcat.txt | grep -v "^\s*$" | cut -c1-220; echo ----; done | head -200
 echo "--- MatLex log ---"; grep -n "W/MatLex\|E/MatLex\|Uncaught" $OUT/$L-logcat.txt | head -60
 FAIL=0; grep -q "Fatal signal\|FATAL EXCEPTION" $OUT/$L-crash.txt $OUT/$L-logcat.txt 2>/dev/null && FAIL=1
 [ "$RESTARTS" -gt 0 ] && FAIL=1

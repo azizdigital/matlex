@@ -19,7 +19,18 @@ final class TextChunks {
             if (!merge || cur.length() > 60) { out.add(cur.toString()); cur.setLength(0); }
         }
         if (cur.length() > 0) out.add(cur.toString());
-        return out;
+        /* had keras: kepingan panjang tanpa tanda baca = audio 30-60 s dalam satu generate() = ratusan MB memori
+           (boleh bunuh app). Pecah pada ruang terakhir sebelum 160 aksara. */
+        List<String> capped = new ArrayList<>();
+        for (String c : out) {
+            while (c.length() > 160) {
+                int cut = c.lastIndexOf(' ', 160);
+                if (cut < 60) cut = 160;
+                capped.add(c.substring(0, cut).trim()); c = c.substring(cut).trim();
+            }
+            if (!c.isEmpty()) capped.add(c);
+        }
+        return capped;
     }
 
 }

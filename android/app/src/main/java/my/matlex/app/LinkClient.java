@@ -42,7 +42,10 @@ class LinkClient {
         String url = base + (base.contains("?") ? "&" : "?") + "token=" + token + "&device=" + deviceId;
         /* nama phone bukan ASCII (contoh emoji / tulisan Jawi) dilarang dalam pengepala HTTP: kodkan */
         String dn; try { dn = java.net.URLEncoder.encode(deviceName == null ? "" : deviceName, "UTF-8"); } catch (Exception e) { dn = ""; }
-        Request req = new Request.Builder().url(url).header("x-matlex-token", token).header("x-matlex-device", dn).build();
+        Request req;
+        /* URL/token rosak (QR lama): Request.Builder membaling RuntimeException. Dari benang OkHttp = app ranap. */
+        try { req = new Request.Builder().url(url).header("x-matlex-token", token).header("x-matlex-device", dn).build(); }
+        catch (Exception e) { tryUrl(client, urls, idx + 1, token, deviceId, deviceName, my); return; }
         client.newWebSocket(req, new WebSocketListener() {
             @Override public void onOpen(WebSocket webSocket, Response response) {
                 if (my != attempt) { webSocket.close(1000, "stale"); return; }

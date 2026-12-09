@@ -61,7 +61,8 @@ class VoiceEngine {
     private volatile boolean dead = false;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private volatile boolean wanted = false;   // pemilik pilih suara offline (TtsHelper.setVoice); jika tidak, jangan muat model besar
-    private final Runnable preloadLater = () -> { if (!wanted) return; preload("ms"); preload(wantEn); };
+    /* pramuat BM sahaja (bahasa utama); model English dimuat bila ayat English pertama diminta (Google menjawab sementara) */
+    private final Runnable preloadLater = () -> { if (!wanted) return; preload("ms"); };
     void setWanted(boolean on) { wanted = on; }
 
     VoiceEngine(MainActivity act) {
@@ -105,7 +106,7 @@ class VoiceEngine {
                     act.callJs("onVoiceDl", "packdone", p, 100);
                 }
                 act.callJs("onVoiceDl", "done", "", 100);
-                main.post(() -> { preload("ms"); preload(wantEn); });
+                main.post(() -> preload("ms"));
             } catch (Throwable e) {
                 Log.w(TAG, "muat turun suara " + cur + ": " + e);
                 act.callJs("onVoiceDl", cancelDl ? "cancelled" : "error", cur, String.valueOf(e.getMessage()));
@@ -192,9 +193,10 @@ class VoiceEngine {
         OfflineTts t = loaded.remove(p);
         if (t != null) try { worker.submit(t::release); } catch (Exception ignored) {}
         if (p.equals("espeak")) for (String k : new String[] { "en_male", "en_female" }) { OfflineTts u = loaded.remove(k); if (u != null) try { worker.submit(u::release); } catch (Exception ignored) {} }
-        new File(base, p + ".ok").delete();
-        rm(new File(base, dirOf(p)));
-        new File(base, p + ".zip.part").delete(); rm(new File(base, p + ".tmp"));
+        new File(base, p + ".ok").delete();   // serta-merta: tiada muatan baharu
+        /* padam fail di benang loader: SELEPAS model yang sedang dimuat siap (padam semasa sherpa membaca = _Exit senyap) */
+        Runnable wipe = () -> { rm(new File(base, dirOf(p))); new File(base, p + ".zip.part").delete(); rm(new File(base, p + ".tmp")); };
+        try { loader.submit(wipe); } catch (Exception e) { wipe.run(); }
     }
     private static void rm(File f) { File[] l = f.listFiles(); if (l != null) for (File c : l) rm(c); f.delete(); }
 
@@ -241,7 +243,9 @@ class VoiceEngine {
                 for (String p : parts) {
                     if (stop || current != id) break;
                     if (p.trim().isEmpty()) continue;
+                    Diag.crumb(act, "suara offline: jana " + key + " " + p.length() + " aksara");
                     GeneratedAudio a = tts.generate(p, 0, Math.max(0.6f, Math.min(1.6f, rate)));
+                    Diag.crumbDone(act);
                     if (stop || current != id) break;
                     frames += play(a.samples, a.sampleRate);
                     if (ms) frames += play(new float[a.sampleRate / 6], a.sampleRate);   // jeda ~0.17 s
@@ -256,6 +260,11 @@ class VoiceEngine {
         }); } catch (java.util.concurrent.RejectedExecutionException e) { act.callJs("onTts", "error", id); }
     }
 
+    /** memori sistem rendah: lepaskan model English (dimuat semula bila perlu) */
+    void trimMemory() {
+        try { worker.submit(() -> { for (String k : new String[] { "en_male", "en_female" }) { OfflineTts t = loaded.remove(k); if (t != null) t.release(); } }); } catch (Exception ignored) {}
+    }
+
     void stop() {
         stop = true; current = -1;
         AudioTrack t = track;
@@ -265,7 +274,8 @@ class VoiceEngine {
     void shutdown() {
         dead = true; main.removeCallbacks(preloadLater);
         stop(); loader.shutdownNow();
-        try { worker.submit(() -> { for (OfflineTts t : loaded.values()) t.release(); loaded.clear(); if (track != null) { track.release(); track = null; } }); } catch (Exception ignored) {}
+        /* loaded.remove() atomik: hanya SATU benang dapat setiap model, jadi tiada "release" dua kali (double free) */
+        try { worker.submit(() -> { for (String k : new ArrayList<>(loaded.keySet())) { OfflineTts t = loaded.remove(k); if (t != null) t.release(); } if (track != null) { track.release(); track = null; } }); } catch (Exception ignored) {}
         worker.shutdown();
     }
 
@@ -281,13 +291,15 @@ class VoiceEngine {
         c.model.numThreads = 2;   // 2 teras besar Kirin 980; selebihnya untuk UI & audio
         c.maxNumSentences = 1;
         long t0 = System.currentTimeMillis();
+        Diag.crumb(act, "suara offline: muat " + key);
         t = new OfflineTts(null, c);   // null = baca fail dari storan (bukan assets)
+        Diag.crumbDone(act);
         if (dead) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }   // activity dimusnahkan semasa memuat
         Log.i(TAG, "model " + key + " dimuat dalam " + (System.currentTimeMillis() - t0) + " ms");
         if (key.equals("ms")) msChars = readTokens(new File(base, "ms/tokens.txt"));
         if (!usable(key)) { t.release(); throw new IllegalStateException("suara " + key + " dipadam semasa dimuat"); }
         loaded.put(key, t);
-        if (dead && loaded.remove(key) != null) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }
+        if (dead) { OfflineTts x = loaded.remove(key); if (x != null) x.release(); throw new IllegalStateException("enjin sudah ditutup"); }
         act.callJs("onTts", "ready", key);
         return t;
     }

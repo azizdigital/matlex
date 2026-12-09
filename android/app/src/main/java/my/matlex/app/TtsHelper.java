@@ -40,7 +40,7 @@ class TtsHelper {
         this.engine = engine == null ? "matlex" : engine; this.enVoice = en == null ? "en_male" : en;
         voice.setEnVoice(this.enVoice);
         voice.setWanted("matlex".equals(this.engine));
-        if ("matlex".equals(this.engine)) voice.preload(this.enVoice.equals("en_female") ? "en_female" : "en_male");
+        if ("matlex".equals(this.engine)) voice.preload("ms");   // English dimuat bila perlu (jimat ~60 MB memori)
     }
 
 
@@ -59,13 +59,19 @@ class TtsHelper {
         google(id, text, lang, rate, pitch);
     }
 
+    private String lastLang = null;
     private void google(int id, String text, String lang, float rate, float pitch) {
         if (failed) { act.callJs("onTts", "error", id); return; }
         if (!ready) { if (pendingText != null) act.callJs("onTts", "error", pendingId); pendingId = id; pendingText = text; pendingLang = lang; pendingRate = rate; pendingPitch = pitch; return; }
-        Locale loc = Locale.forLanguageTag(lang == null ? "ms-MY" : lang);
-        int r = tts.setLanguage(loc);
-        if (r < TextToSpeech.LANG_AVAILABLE && "ms".equals(loc.getLanguage())) r = tts.setLanguage(new Locale("id", "ID"));
-        if (r < TextToSpeech.LANG_AVAILABLE) tts.setLanguage(Locale.US);
+        String lk = lang == null ? "ms-MY" : lang;
+        /* setLanguage = panggilan segerak ke enjin TTS (boleh lambat di benang utama): hanya bila bahasa bertukar */
+        if (!lk.equals(lastLang)) {
+            Locale loc = Locale.forLanguageTag(lk);
+            int r = tts.setLanguage(loc);
+            if (r < TextToSpeech.LANG_AVAILABLE && "ms".equals(loc.getLanguage())) r = tts.setLanguage(new Locale("id", "ID"));
+            if (r < TextToSpeech.LANG_AVAILABLE) tts.setLanguage(Locale.US);
+            lastLang = lk;
+        }
         tts.setSpeechRate(rate);
         tts.setPitch(pitch);
         Bundle params = new Bundle();
@@ -77,6 +83,8 @@ class TtsHelper {
     }
 
     void stop() { voice.stop(); if (tts != null) tts.stop(); }
+
+    void trimMemory() { voice.trimMemory(); }
 
     void shutdown() { voice.shutdown(); if (tts != null) { tts.stop(); tts.shutdown(); } }
 }

@@ -53,6 +53,7 @@
       ${f.sw('speakTyped', 'Bercakap juga bila saya taip')}
       ${isApk ? f.btn('btnTtsSettings', 'Buka setting suara Android (TTS)') : ''}
       <h3>Kamera</h3>
+      <small class="note">Kamera latar (mata ikut muka, isyarat tangan) dimatikan secara lalai: pada sesetengah phone/tablet, kamera dalam WebView boleh menyebabkan MatLex tertutup sendiri. Hidupkan jika awak mahu cuba.</small>
       ${f.sw('camera', 'Mata ikut muka saya')}
       ${f.sw('gestures', 'Isyarat tangan: tapak tangan = panggil/berhenti, ibu jari = ya/tak')}
       ${f.sw('mirror', 'Terbalikkan arah pandangan')}

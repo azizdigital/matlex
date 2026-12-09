@@ -13,6 +13,8 @@
 </head>
 <body data-look="minimal">
 <div id="bootCover" style="position:fixed;inset:0;background:#02070A;z-index:9998"></div>
+<script>/* pengaman skrin hitam: jika permulaan gagal (ralat skrip), buang penutup selepas 15 s supaya app tetap boleh diguna */
+setTimeout(function () { var c = document.getElementById('bootCover'); if (c) { c.remove(); try { window.L && L.diag && L.diag.mark('ralat mula', 'penutup hitam dibuang oleh pengaman'); } catch (e) {} } }, 15000);</script>
 <canvas id="face" aria-label="Muka MatLex"></canvas>
 
 <!-- bar status -->

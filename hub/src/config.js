@@ -40,6 +40,7 @@ const DEFAULTS = () => ({
   dictationHotkey: 'CommandOrControl+Alt+M',   // Lekir Hub guna Ctrl+Alt+L / K
   faceHotkey: 'CommandOrControl+Alt+J',
   startFace: false,
+  gpuOff: false,               // matikan pecutan GPU (dibaca sebelum Electron sedia)
   apps: null,               // null = guna senarai dalam app MatLex
   deck: defaultDeck(),
   jobs: [],
@@ -85,7 +86,14 @@ function saveNow() {
   fs.renameSync(tmp, FILE);
   writeLocalApi();
 }
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+/* simpan tertunda: fail dipegang antivirus/backup (EPERM/EBUSY) = cuba lagi, jangan baling ralat dari pemasa */
+function save(tries = 0) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { saveNow(); }
+    catch (e) { if (tries < 5) save(tries + 1); else try { console.error('config: gagal simpan', e.message); } catch (x) {} }
+  }, tries ? 400 : 300);
+}
 
 function writeLocalApi() {
   fs.writeFileSync(paths.localApiFile, JSON.stringify({ port: cfg.apiPort, token: cfg.localToken }, null, 2));

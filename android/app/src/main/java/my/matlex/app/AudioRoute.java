@@ -192,6 +192,7 @@ final class AudioRoute {
         }
     };
 
+    private long lastModeFix = 0;
     /** semak setiap 5 s: WebView / panggilan / earbud boleh tutup saluran tanpa beritahu */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -199,7 +200,9 @@ final class AudioRoute {
                 AudioDeviceInfo d = btDevice();
                 if (d != null) {
                     boolean modeLost = !inPhoneCall() && am.getMode() != AudioManager.MODE_IN_COMMUNICATION;
-                    if (!voiceToEarbud || modeLost) startSco(d);
+                    /* setMode = panggilan segerak ke audioserver (lambat pada HAL Huawei): mod hilang dibetulkan paling kerap 30 s sekali */
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (!voiceToEarbud || (modeLost && now - lastModeFix > 30000)) { lastModeFix = now; startSco(d); }
                 }
             }
             h.postDelayed(this, fails >= 3 ? 15000 : 5000);

@@ -7,7 +7,8 @@ const fs = require('fs');
 const url = require('url');
 const QRCode = require('qrcode');
 
-/* satu Hub sahaja (installer, portable atau dari kod): kunci diambil SEBELUM fail penunjuk ditulis/dipadam */
+/* satu Hub sahaja (installer, portable atau dari kod): kunci diambil SEBELUM fail penunjuk ditulis/dipadam.
+   Hub kedua tutup serta-merta; Hub pertama buka panel (event second-instance). */
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 /* ---------- versi portable: data di pendrive jika ada folder "MatLexHub-data" di sebelah .exe ---------- */
@@ -35,6 +36,45 @@ const crashLog = (kind, e) => {
 };
 process.on('uncaughtException', e => crashLog('Ralat', e));
 process.on('unhandledRejection', e => crashLog('Ralat (janji)', e));
+
+/* ---------- jejak ranap native (GPU / renderer) supaya "tutup senyap" & "skrin hitam" ada bukti ----------
+   minidump dalam <data>/crash, log Chromium (ralat sahaja) dalam <data>/chromium.log. */
+try {
+  fs.mkdirSync(paths.dataDir, { recursive: true });
+  app.setPath('crashDumps', path.join(paths.dataDir, 'crash'));
+  require('electron').crashReporter.start({ uploadToServer: false, compress: true });
+  app.commandLine.appendSwitch('enable-logging', 'file');
+  app.commandLine.appendSwitch('log-file', path.join(paths.dataDir, 'chromium.log'));
+  app.commandLine.appendSwitch('log-level', '2');
+} catch (e) { crashLog('crashReporter', e); }
+/* pilihan "Matikan pecutan GPU" (Panel › Tetapan): dibaca terus dari config.json kerana mesti sebelum app sedia */
+try { const c0 = JSON.parse(fs.readFileSync(path.join(paths.dataDir, 'config.json'), 'utf8')); if (c0 && c0.gpuOff) app.disableHardwareAcceleration(); } catch (e) {}
+app.on('child-process-gone', (e, d) => {
+  crashLog('Proses anak mati', `${d.type} ${d.reason} kod=${d.exitCode}${d.name ? ' ' + d.name : ''}${d.serviceName ? ' ' + d.serviceName : ''}`);
+  /* GPU mati: lukis semula tetingkap (jika tidak kekal hitam sehingga diubah saiz) */
+  if (d.type === 'GPU') setTimeout(() => { for (const w of BrowserWindow.getAllWindows()) { try { if (!w.isDestroyed()) w.webContents.invalidate(); } catch (x) {} } }, 1500);
+});
+/* renderer tetingkap mati / beku: catat, muat semula (maks 3 kali dalam 10 minit), jangan biar tetingkap hitam */
+const guardN = {};
+function guard(win, name) {
+  const wc = win.webContents;
+  wc.on('render-process-gone', (e, d) => {
+    crashLog(`Paparan ${name} mati`, `${d.reason} kod=${d.exitCode}`);
+    if (d.reason === 'clean-exit' || win.isDestroyed()) return;
+    const g = guardN[name] = guardN[name] && Date.now() - guardN[name].t < 600000 ? guardN[name] : { n: 0, t: Date.now() };
+    g.n++;
+    if (g.n <= 3) setTimeout(() => { if (!win.isDestroyed()) wc.reload(); }, 1000 * g.n);
+    else { crashLog(`Paparan ${name}`, 'mati berulang: tetingkap ditutup (buka semula dari tray)'); win.destroy(); }
+  });
+  let hungTimer = 0;
+  win.on('unresponsive', () => {
+    crashLog(`Tetingkap ${name}`, 'tidak menjawab');
+    clearTimeout(hungTimer);
+    hungTimer = setTimeout(() => { try { if (!win.isDestroyed()) { crashLog(`Tetingkap ${name}`, 'beku 20 s: dimuat semula'); wc.forcefullyCrashRenderer(); } } catch (x) {} }, 20000);
+  });
+  win.on('responsive', () => { clearTimeout(hungTimer); crashLog(`Tetingkap ${name}`, 'pulih'); });
+  wc.on('did-fail-load', (e, code, desc, u, main) => { if (main) crashLog(`Gagal muat ${name}`, `${code} ${desc}`); });
+}
 const config = require('./src/config');
 const cert = require('./src/cert');
 const net = require('./src/net');
@@ -75,6 +115,7 @@ function openPanel(tab) {
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-panel.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  guard(panel, 'panel');
   panel.loadFile(path.join(__dirname, 'ui', 'panel.html'), tab ? { hash: tab } : undefined);
   panel.on('close', e => { if (!quitting) { e.preventDefault(); panel.hide(); } });
   panel.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
@@ -86,6 +127,12 @@ function openFace() {
     width: 460, height: 780, minWidth: 320, minHeight: 420, title: 'MatLex', icon: ICON, backgroundColor: '#05070A', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-face.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
+  guard(face, 'muka');
+  /* tetingkap muka disorok/diminimumkan: hentikan kamera, mic & animasi (backgroundThrottling:false menyebabkan
+     document.hidden kekal false, jadi app tidak tahu ia tidak kelihatan) */
+  const vis = on => { if (face && !face.isDestroyed()) { try { face.webContents.setBackgroundThrottling(!on); } catch (e) {} send(face, 'face:visible', on); } };
+  face.on('hide', () => vis(false)); face.on('minimize', () => vis(false));
+  face.on('show', () => vis(true)); face.on('restore', () => vis(true));
   face.loadURL('matlex://app/index.html');
   face.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
   face.on('closed', () => { if (facePeer) { facePeer.close(); facePeer = null; } face = null; });
@@ -116,7 +163,11 @@ function buildTray() {
 async function showSplash(done) {
   let finished = false; const end = () => { if (!finished) { finished = true; done(); } };
   try {
-    const cfg = config.get(), n = await net.summary(cfg), cs = await claude.status(), cx = await codex.status(), ws = whisper.status();
+    /* semakan serentak, maks 3 s setiap satu: dulu boleh hampir 1 minit sebelum apa-apa tetingkap muncul */
+    const upTo = (p, v) => Promise.race([Promise.resolve(p).catch(() => v), new Promise(r => setTimeout(() => r(v), 3000))]);
+    const cfg = config.get();
+    const [n, cs, cx] = await Promise.all([upTo(net.summary(cfg), { hotspotOn: false, trusted: false }), upTo(claude.status(), { installed: false }), upTo(codex.status(), { installed: false, loggedIn: false })]);
+    const ws = whisper.status();
     const skillCount = require('./src/skills').list().length;
     const lines = [
       ['Secure link', `TLS · PORT ${cfg.port}`],
@@ -213,10 +264,18 @@ async function boot() {
   hub.on('busy', b => toPanel('busy', b));
   pc.on('log', l => hub.log(l, 'warn'));
 
-  try { await hub.start(); }
-  catch (e) {
-    dialog.showErrorBox('MatLex Hub', e.code === 'EADDRINUSE' ? `Port ${cfg.port} atau ${cfg.apiPort} sedang digunakan. Mungkin MatLex Hub sudah berjalan, atau tukar port dalam config.json.` : 'Hub gagal bermula: ' + e.message);
-  }
+  /* port gagal (Hub lain, atau julat port dikecualikan Hyper-V/WSL = EACCES): beritahu tanpa dialog menyekat, cuba semula */
+  const startHub = async (n = 0) => {
+    try { await hub.start(); if (n) hub.log('Pelayan Hub berjaya dimulakan'); }
+    catch (e) {
+      const why = e.code === 'EADDRINUSE' ? `Port ${cfg.port}/${cfg.apiPort} sedang digunakan (MatLex Hub lain?).`
+        : e.code === 'EACCES' ? `Windows menyekat port ${cfg.port}/${cfg.apiPort} (julat port Hyper-V/WSL). Tukar "port" dalam config.json.` : 'Hub gagal bermula: ' + e.message;
+      crashLog('Port', why); if (!n) notify('MatLex Hub', why);
+      try { hub.stop(); } catch (x) {}
+      if (n < 20) setTimeout(() => startHub(n + 1), 30000);
+    }
+  };
+  await startHub();
   pc.start(); jobs.start();
 
   buildTray();
@@ -227,7 +286,7 @@ async function boot() {
   try { globalShortcut.register(cfg.dictationHotkey || 'CommandOrControl+Alt+M', () => hub.broadcastOrPrimary({ t: 'command', name: 'listen' })); } catch (e) {}
 }
 
-app.on('second-instance', () => openPanel());
+app.on('second-instance', () => app.whenReady().then(() => { if (hub) openPanel(); }).catch(() => {}));
 app.whenReady().then(boot).then(() => setTimeout(autoFixClaude, 5000)).catch(e => {
   /* contoh: pendrive baca-sahaja, sijil gagal dicipta: beritahu dan keluar (jangan hidup tanpa tray/tetingkap) */
   crashLog('Gagal mula', e);
@@ -236,7 +295,16 @@ app.whenReady().then(boot).then(() => setTimeout(autoFixClaude, 5000)).catch(e =
 });
 app.on('window-all-closed', e => { /* kekal di tray */ });
 app.on('before-quit', () => { quitting = true; });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hub && hub.stop(); pc && pc.stop(); jobs && jobs.stop(); obs && obs.close(); } catch (e) {} });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hub && hub.stop(); pc && pc.stop(); jobs && jobs.stop(); obs && obs.close(); } catch (e) {} try { require('./src/util').killAll(); } catch (e) {} });
+/* tidur / bangun: catat (untuk padankan dengan ranap), lukis semula tetingkap selepas bangun */
+app.whenReady().then(() => {
+  const { powerMonitor } = require('electron');
+  powerMonitor.on('suspend', () => crashLog('Kuasa', 'PC tidur'));
+  powerMonitor.on('resume', () => {
+    crashLog('Kuasa', 'PC bangun');
+    setTimeout(() => { try { net.clearCache && net.clearCache(); } catch (e) {} for (const w of BrowserWindow.getAllWindows()) { try { if (!w.isDestroyed()) w.webContents.invalidate(); } catch (x) {} } }, 8000);
+  });
+}).catch(() => {});
 
 /* ---------- IPC: muka desktop ---------- */
 ipcMain.on('face:open', e => {
@@ -249,7 +317,7 @@ ipcMain.on('face:open', e => {
 ipcMain.on('face:send', (e, s) => { if (facePeer && typeof s === 'string') facePeer.receive(s); });
 
 /* ---------- IPC: panel ---------- */
-const EDITABLE = ['uiLang', 'name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shared', 'ai', 'codex', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'apps', 'faceHotkey', 'dictationHotkey'];
+const EDITABLE = ['uiLang', 'name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shared', 'ai', 'codex', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'gpuOff', 'apps', 'faceHotkey', 'dictationHotkey'];
 function handle(ch, fn) {
   ipcMain.handle(ch, async (e, ...args) => {
     if (!panel || e.sender !== panel.webContents) throw new Error('bukan panel');

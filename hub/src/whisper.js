@@ -106,10 +106,11 @@ class Whisper extends EventEmitter {
     const bin = this.findBin();
     if (!bin || !fs.existsSync(this.modelPath())) throw new Error('Whisper belum dipasang');
     const w = this.getCfg().whisper;
-    const threads = w.threads || Math.max(2, Math.min(8, os.cpus().length - 1));
+    /* separuh teras sahaja + keutamaan rendah: PC & Hub kekal responsif semasa transkrip */
+    const threads = w.threads || Math.max(2, Math.min(8, Math.floor(os.cpus().length / 2)));
     const args = ['-m', this.modelPath(), '-f', file, '-l', w.lang || 'auto', '-t', String(threads), '-np'];
     if (w.prompt) args.push('--prompt', w.prompt);
-    const r = await util.run(bin, args, { timeout: 30 * 60000, cwd: path.dirname(bin) });
+    const r = await util.run(bin, args, { timeout: 30 * 60000, cwd: path.dirname(bin), onSpawn: p => { try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) {} } });
     if (r.code !== 0 && !r.stdout) throw new Error('Whisper gagal: ' + r.stderr.slice(-200));
     const segs = [];
     const re = /^\[(\d+):(\d+):(\d+)[.,](\d+)\s*-->\s*(\d+):(\d+):(\d+)[.,](\d+)\]\s*(.*)$/;
@@ -192,16 +193,20 @@ class Whisper extends EventEmitter {
     const offset = s.segStart; s.segStart += pcm.length / 2 / RATE;
     if (pcm.length < RATE) return; // < 0.5 s
     if (!this.ready()) return;
+    /* transkrip langsung ketinggalan (PC perlahan): jangan bina barisan tanpa had; transkrip penuh dibuat bila tamat */
+    if ((this.liveQueued || 0) >= 3) { s.behind = true; return; }   // 1 sedang + 2 menunggu
+    this.liveQueued = (this.liveQueued || 0) + 1;
     const wav = path.join(paths.file('rakaman'), `${String(s.id).replace(/[^\w.-]/g, '_')}-${Math.round(offset)}.wav`);   // sama seperti pcmFile
-    fs.writeFileSync(wav, Buffer.concat([wavHeader(pcm.length), pcm]));
+    const wavReady = fs.promises.writeFile(wav, Buffer.concat([wavHeader(pcm.length), pcm]));
     /* satu kegagalan tidak boleh "meracun" barisan: this.queue sentiasa janji yang berjaya */
     this.queue = this.queue.catch(() => {}).then(async () => {
       try {
+        await wavReady;
         const segs = await this.transcribeWav(wav, offset);
         s.segments.push(...segs);
         if (segs.length) this.emit('segments', { id: s.id, segments: segs.map(x => ({ start: x.start, end: x.end, time: x.time, text: x.text })) });
       } catch (e) { this.log('Whisper: ' + e.message); }
-      finally { fs.unlink(wav, () => {}); }
+      finally { this.liveQueued--; fs.unlink(wav, () => {}); }
     });
   }
   async stop({ id, segments }) {
@@ -212,7 +217,7 @@ class Whisper extends EventEmitter {
         s.segments = segments.filter(x => x && x.text).map(x => ({ start: +x.start || 0, end: +x.end || +x.start || 0, time: x.time || util.hms(+x.start || 0), text: String(x.text).slice(0, 2000) }));
         s.fromPhone = true;
       } else s.transcribeAll = this.ready();
-    } else this.cut(s, true);
+    } else { this.cut(s, true); if (s.behind && this.ready()) { s.transcribeAll = true; s.segments = []; } }
     await this.queue.catch(() => {});
     try { return await this.finish(s); }
     finally { if (this.sessions.get(id) === s) this.sessions.delete(id); }
@@ -233,9 +238,16 @@ class Whisper extends EventEmitter {
   }
   async finish(s) {
     const base = this.fileBase(s);
-    const pcm = fs.readFileSync(s.pcmFile);
-    fs.writeFileSync(base + '.wav', Buffer.concat([wavHeader(pcm.length), pcm]));
+    /* salin secara strim (async): dulu seluruh rakaman (ratusan MB) dibaca & ditulis serentak di benang utama = Hub beku */
+    const bytes = (await fs.promises.stat(s.pcmFile)).size;
+    await new Promise((resolve, reject) => {
+      const out = fs.createWriteStream(base + '.wav'); out.on('error', reject);
+      out.write(wavHeader(bytes));
+      const inp = fs.createReadStream(s.pcmFile); inp.on('error', reject);
+      out.on('finish', resolve); inp.pipe(out);
+    });
     fs.unlink(s.pcmFile, () => {});
+    const pcm = { length: bytes };
     if (s.transcribeAll) {
       const job = this.queue.catch(() => {}).then(() => this.transcribeWav(base + '.wav', 0));
       this.queue = job.catch(() => {});

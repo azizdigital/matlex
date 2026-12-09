@@ -59,14 +59,14 @@ class PC extends EventEmitter {
   constructor(getCfg, confirmOnPc) {
     super();
     this.getCfg = getCfg; this.confirmOnPc = confirmOnPc || (async () => false);
-    this.seq = 1; this.waiting = new Map(); this.ready = false;
+    this.seq = 1; this.waiting = new Map(); this.ready = false; this.timeouts = 0;
     this.state = { fg: null, idle: 0, mic: '', vol: null, media: null };
     this.agent = new PowerShellProc('agent.ps1', 'agent');
     this.monitor = new PowerShellProc('monitor.ps1', 'monitor');
     this.agent.on('line', m => {
       if (m.id === 0 && m.text === 'ready') { this.ready = true; return; }
       const w = this.waiting.get(m.id); if (!w) return;
-      this.waiting.delete(m.id); clearTimeout(w.timer);
+      this.waiting.delete(m.id); clearTimeout(w.timer); this.timeouts = 0;
       m.ok ? w.resolve(m.text) : w.reject(new Error(m.text || 'gagal'));
     });
     this.agent.on('exit', () => { this.ready = false; for (const [, w] of this.waiting) w.reject(new Error('ejen PC berhenti')); this.waiting.clear(); });
@@ -82,7 +82,11 @@ class PC extends EventEmitter {
     if (!this.agent.proc) return Promise.reject(new Error('Ejen PC belum sedia'));
     return new Promise((resolve, reject) => {
       const id = this.seq++;
-      const timer = setTimeout(() => { this.waiting.delete(id); reject(new Error('PC tidak menjawab')); }, timeout);
+      const timer = setTimeout(() => {
+        this.waiting.delete(id); reject(new Error('PC tidak menjawab'));
+        /* ejen PowerShell tersangkut (contoh: SendKeys ke tetingkap admin): mula semula supaya arahan lain tidak ikut tamat masa */
+        if (++this.timeouts >= 2 && this.agent.proc) { this.timeouts = 0; this.emit('log', 'Ejen PC tersangkut: dimulakan semula'); try { this.agent.proc.kill(); } catch (e) {} }
+      }, timeout);
       this.waiting.set(id, { resolve, reject, timer });
       this.agent.write({ id, cmd, arg: String(arg == null ? '' : arg) });
     });

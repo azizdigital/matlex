@@ -13,16 +13,20 @@
   let sessionStart = log.length, saveTimer = 0;
   const persist = () => {
     clearTimeout(saveTimer); saveTimer = 0;
-    try { localStorage.setItem(KEY, JSON.stringify(log)); }
+    try { localStorage.setItem(KEY, JSON.stringify(log.map(x => x.length > 3 ? x.slice(0, 3) : x))); }
     catch (e) { log = log.slice(-Math.floor(log.length / 2)); sessionStart = Math.max(0, sessionStart - (log.length)); try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e2) {} }   // ruang penuh: buang separuh paling lama
   };
   const fmt = ts => { const d = new Date(ts); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${d.toTimeString().slice(0, 8)}.${String(d.getMilliseconds()).padStart(3, '0')}`; };
   const D = L.diag = {
     mark(ev, data) {
-      log.push([Date.now(), ev, data == null ? '' : (typeof data === 'string' ? data : JSON.stringify(data))]);
+      const d = data == null ? '' : (typeof data === 'string' ? data : JSON.stringify(data)), now = Date.now(), last = log[log.length - 1];
+      /* peristiwa sama berulang (contoh ralat pengecam setiap beberapa saat): satu baris + kiraan, bukan ribuan baris */
+      const key = ev + '|' + String(d).replace(/\(\d+\)$/, '');
+      if (last && last[3] === key && now - last[0] < 60000) { last[0] = now; last[4] = (last[4] || 1) + 1; last[2] = d + ` ×${last[4]}`; if (!saveTimer) saveTimer = setTimeout(persist, 15000); return; }
+      log.push([now, ev, d, key]);
       if (log.length > MAX) { log.shift(); sessionStart = Math.max(0, sessionStart - 1); }
       /* simpan setiap 15 s (log 3 hari besar; dulu setiap 3 s membebankan thread utama semasa Live). Ralat disimpan segera. */
-      const urgent = /ralat|error|ranap|crash|gagal/i.test(ev);
+      const urgent = /ralat|error|ranap|crash|gagal|semula|pengawal/i.test(ev);
       if (urgent && saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
       if (!saveTimer) saveTimer = setTimeout(persist, urgent ? 1000 : 15000);
     },

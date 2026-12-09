@@ -1,5 +1,5 @@
 // Service worker MatLex (PWA). Naikkan versi bila fail berubah.
-const CACHE = 'matlex-1.0.3';
+const CACHE = 'matlex-1.0.4';
 const CORE = ['./', './index.html', './manifest.json', './css/matlex.css', './vendor/jsQR.js',
   './js/build.js', './js/splash.js', './js/i18n.js', './js/offline-qa.js', './js/qa/chat.js', './js/qa/knowledge.js', './js/qa/matlex.js', './js/apps-data.js', './js/core.js', './js/face.js', './js/sound.js', './js/speech.js', './js/tasks.js', './js/prayer.js',
   './js/link.js', './js/camera.js', './js/tools.js', './js/brain.js', './js/deck.js', './js/meeting.js',

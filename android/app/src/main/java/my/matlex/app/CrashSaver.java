@@ -17,9 +17,11 @@ final class CrashSaver implements Thread.UncaughtExceptionHandler {
             StringWriter sw = new StringWriter();
             e.printStackTrace(new PrintWriter(sw));
             String s = sw.toString().replace('\n', ' ').replace('\t', ' ');
-            if (s.length() > 900) s = s.substring(0, 900);
-            ctx.getSharedPreferences("matlex", Context.MODE_PRIVATE).edit()
-                .putString("lastCrash", "ranap Java (" + t.getName() + "): " + s + " @ " + new java.util.Date()).commit();
+            if (s.length() > 3000) s = s.substring(0, 3000);
+            android.content.SharedPreferences sp = ctx.getSharedPreferences("matlex", Context.MODE_PRIVATE);
+            String old = sp.getString("lastCrash", "");
+            sp.edit().putString("lastCrash", (old.isEmpty() ? "" : old + " | ") + "ranap Java (" + t.getName() + "): " + s + " @ " + new java.util.Date())
+                .putBoolean("alive", false).commit();   // sudah direkod: bukan "tutup tanpa amaran"
             /* jangan biar bunyi media phone kekal senyap jika ranap semasa wake word */
             SpeechHelper.restoreVolume(ctx);
         } catch (Throwable ignored) {}

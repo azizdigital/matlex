@@ -44,6 +44,12 @@ public class MainActivity extends Activity {
     private boolean pageLoaded = false;
     private static final int REQ_PERMS = 41, REQ_FILE = 42, REQ_WEB = 43;
     private boolean askingStartup = false;   // dialog kebenaran permulaan masih terbuka
+    private static final String URL = "https://appassets.androidplatform.net/assets/www/index.html";
+    /* renderer WebView mati: bina semula WebView SAHAJA (model suara/KWS kekal), dengan jeda makin panjang */
+    private int goneCount = 0, webFails = 0;
+    private long goneWindow = 0, loadedAt = 0;
+    private boolean webPending = false, killedByWatchdog = false, safeMode = false;
+    private WebViewAssetLoader loader;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -55,6 +61,36 @@ public class MainActivity extends Activity {
         if (!(prev instanceof CrashSaver)) Thread.setDefaultUncaughtExceptionHandler(new CrashSaver(getApplicationContext(), prev));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        Diag.sessionStart(this);   // sentinel "sesi hidup": jika app mati tanpa tutup bersih, dilaporkan bila dibuka semula
+        bridge = new Bridge(this);
+        route = new AudioRoute(this);
+        buildWeb();
+        if (savedInstanceState == null) askPermissions();
+        handleIntent(getIntent());
+    }
+
+    /** cipta WebView + muat MatLex. Gagal (contoh: WebView sistem sedang dikemas kini) = skrin mesej, cuba semula. */
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void buildWeb() {
+        if (isFinishing() || isDestroyed()) return;
+        try {
+            buildWeb0();
+            webFails = 0;
+        } catch (Throwable t) {
+            android.util.Log.e("MatLex", "WebView gagal dicipta", t);
+            Diag.note(this, "WebView gagal: " + t);
+            if (web != null) { try { web.destroy(); } catch (Throwable ignored) {} web = null; }
+            android.widget.TextView tv = new android.widget.TextView(this);
+            tv.setBackgroundColor(0xFF000000); tv.setTextColor(0xFFAACCDD); tv.setTextSize(18); tv.setGravity(android.view.Gravity.CENTER); tv.setPadding(48, 48, 48, 48);
+            tv.setText("MatLex sedang menunggu paparan sistem (Android System WebView) siap dikemas kini…\n\nWaiting for the system WebView to finish updating…");
+            setContentView(tv);
+            if (++webFails <= 20) tv.postDelayed(this::buildWeb, Math.min(30000, 2000L * webFails));
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void buildWeb0() {
+        pageLoaded = false;
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
         setContentView(web);
@@ -70,7 +106,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+        if (loader == null) loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
         web.setWebViewClient(new WebViewClient() {
@@ -91,18 +127,31 @@ public class MainActivity extends Activity {
             /* paparan MatLex mati (kehabisan memori / ranap): buka semula, jangan biar skrin beku */
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
-                android.util.Log.w("MatLex", "WebView renderer mati, crash=" + (detail != null && detail.didCrash()));
-                getSharedPreferences("matlex", MODE_PRIVATE).edit().putString("lastCrash", (detail != null && detail.didCrash() ? "ranap" : "dibunuh sistem (memori)") + " @ " + new java.util.Date()).apply();
-                /* WebView yang renderernya mati TIDAK boleh digunakan lagi (boleh ranapkan app): buang dahulu, baru buka semula */
-                if (web == view) { android.view.ViewGroup p = (android.view.ViewGroup) web.getParent(); if (p != null) p.removeView(web); web.destroy(); web = null; }
-                recreate();
+                boolean crash = detail != null && detail.didCrash();
+                android.util.Log.w("MatLex", "WebView renderer mati, crash=" + crash);
+                String why = killedByWatchdog ? "beku >20 s (pengawal)" : crash ? "renderer ranap" : "renderer dibunuh sistem (memori)";
+                killedByWatchdog = false;
+                /* WebView yang renderernya mati TIDAK boleh digunakan lagi (boleh ranapkan app): buang dahulu */
+                try { android.view.ViewGroup p = (android.view.ViewGroup) view.getParent(); if (p != null) p.removeView(view); view.destroy(); } catch (Throwable ignored) {}
+                if (web == view) web = null;
+                pageLoaded = false;
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - goneWindow > 120000) { goneWindow = now; goneCount = 0; }
+                goneCount++;
+                if (goneCount >= 3 && !safeMode) safeMode = true;   // 3 kali dalam 2 minit: mod selamat (tanpa kamera/MediaPipe)
+                String msg = why + " · kali " + goneCount + (safeMode ? " · mod selamat" : "") + (inForeground ? "" : " · di latar");
+                Diag.note(MainActivity.this, msg);
+                /* bina semula WebView sahaja (model suara & wake word kekal). Di latar: tunggu app dibuka. */
+                android.view.View blank = new android.view.View(MainActivity.this); blank.setBackgroundColor(0xFF000000); setContentView(blank);
+                if (!inForeground) webPending = true;
+                else blank.postDelayed(MainActivity.this::buildWeb, Math.min(30000, 500L << Math.min(goneCount, 6)));
                 return true;
             }
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
                 if (pendingAlarmId != null) { callJs("onAlarm", pendingAlarmId); pendingAlarmId = null; }
-                if (pendingVoice) { pendingVoice = false; web.postDelayed(() -> callJs("onEarbud", "voice", "start"), 4000); }
+                if (pendingVoice) { pendingVoice = false; view.postDelayed(() -> callJs("onEarbud", "voice", "start"), 4000); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -142,20 +191,19 @@ public class MainActivity extends Activity {
                 @Override public void onRenderProcessUnresponsive(WebView v, android.webkit.WebViewRenderProcess p) {
                     long now = System.currentTimeMillis();
                     if (since == 0) since = now;
-                    else if (now - since > 10000 && p != null) {
-                        getSharedPreferences("matlex", MODE_PRIVATE).edit().putString("lastCrash", "beku >10 s @ " + new java.util.Date()).apply();
+                    /* jangan bunuh semasa memuat (30 s pertama), semasa mesyuarat dirakam, atau bila app di latar */
+                    else if (now - since > 20000 && p != null && inForeground && !meetingActive
+                            && android.os.SystemClock.elapsedRealtime() - loadedAt > 30000) {
+                        killedByWatchdog = true; since = 0;
                         p.terminate();
                     }
                 }
                 @Override public void onRenderProcessResponsive(WebView v, android.webkit.WebViewRenderProcess p) { since = 0; }
             });
         }
-        bridge = new Bridge(this);
-        route = new AudioRoute(this);
         web.addJavascriptInterface(bridge, "AndroidBridge");
-        askPermissions();
-        handleIntent(getIntent());
-        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+        loadedAt = android.os.SystemClock.elapsedRealtime();
+        web.loadUrl(URL + (safeMode ? "?safe=1" : ""));
     }
 
     /* ---------- kebenaran ---------- */
@@ -261,25 +309,43 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive(); }
 
     @Override
-    protected void onStart() { super.onStart(); if (route != null) route.setForeground(true); }
+    protected void onStart() {
+        super.onStart(); if (route != null) route.setForeground(true);
+        if (webPending) { webPending = false; buildWeb(); }   // renderer mati semasa di latar
+    }
 
     @Override
     protected void onStop() { if (route != null) route.setForeground(false); super.onStop(); }
 
     @Override
-    protected void onResume() { super.onResume(); inForeground = true; current = this; if (web != null) web.onResume(); callJs("onResume"); }
+    protected void onResume() { super.onResume(); inForeground = true; current = this; Diag.alive(this, true); if (web != null) web.onResume(); callJs("onResume"); }
 
     @Override
-    protected void onPause() { inForeground = false; callJs("onPause"); if (web != null && !meetingActive) web.onPause(); super.onPause(); }   // mesyuarat: jangan jeda WebView (audio terus dirakam)
+    protected void onPause() { inForeground = false; Diag.alive(this, false); callJs("onPause"); if (web != null && !meetingActive) web.onPause(); super.onPause(); }   // mesyuarat: jangan jeda WebView (audio terus dirakam)
 
     @Override
     protected void onDestroy() {
         if (meetingActive && current == this) { meetingActive = false; MeetingService.stop(this); }   // rakaman tamat bersama activity
+        /* putuskan JS DAHULU: jika tidak, JS lama sempat memanggil jambatan semasa ia ditutup (recognizer / mic bocor) */
+        if (web != null) { try { web.removeJavascriptInterface("AndroidBridge"); web.loadUrl("about:blank"); web.destroy(); } catch (Exception ignored) {} web = null; }
         if (bridge != null) bridge.shutdown();
         if (route != null) { route.shutdown(); route = null; }
         if (current == this) current = null;
-        if (web != null) { try { web.removeJavascriptInterface("AndroidBridge"); web.destroy(); } catch (Exception ignored) {} web = null; }
+        Diag.alive(this, false);
         super.onDestroy();
+    }
+
+    /* sistem kekurangan memori: lepaskan model yang tidak perlu (elak renderer / app dibunuh) */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        /* RUNNING_LOW/CRITICAL = app di depan tapi memori hampir habis; MODERATE/COMPLETE = di latar, hampir dibunuh.
+           (UI_HIDDEN biasa bila app ke latar: diabaikan) */
+        boolean low = level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE;
+        if (low && bridge != null) {
+            bridge.trimMemory();
+            if (level == TRIM_MEMORY_RUNNING_CRITICAL) Diag.note(this, "memori sistem sangat rendah: model English dilepaskan");
+        }
     }
 
     @SuppressWarnings("deprecation")

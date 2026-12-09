@@ -45,7 +45,8 @@
     const hello = kind === 'reboot' ? 'MEMORY ONLINE' : (name ? `ASSALAMUALAIKUM, ${name.toUpperCase()}` : 'ASSALAMUALAIKUM');
     const p = window.MatLexSplash ? window.MatLexSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || (L.face ? L.face.color() : '#38C6FF'), logo: 'icons/logo.png', ms: 5000 }) : Promise.resolve();
     setTimeout(() => { const c = $('bootCover'); if (c) c.remove(); }, 300);
-    return p;
+    /* splash tidak boleh menahan permulaan selama-lamanya (contoh: audio/animasi tersekat) */
+    return Promise.race([Promise.resolve(p).catch(() => {}), L.sleep(12000)]);
   }
   async function rebootMemory() {
     L.tts.stop();
@@ -82,7 +83,7 @@
 
   /* ---------------- wake word ---------------- */
   function canListen() {
-    return started && mode === 'idle' && !paused.size && U.screen() === 'home' && $('appViewer').hidden && $('setup').hidden && !U.alarmOn() && !document.hidden && L.stt.available;
+    return started && mode === 'idle' && !paused.size && U.screen() === 'home' && $('appViewer').hidden && $('setup').hidden && !U.alarmOn() && !L.isHidden() && L.stt.available;
   }
   function scheduleWake() {
     clearTimeout(wakeTimer); refreshStatus();
@@ -369,12 +370,25 @@
     if (L.native && L.native.setKeepAwake) { try { L.native.setKeepAwake(true); } catch (e) {} return; }
     try { if ('wakeLock' in navigator) { const w = await navigator.wakeLock.request('screen'); w.addEventListener('release', () => {}); } } catch (e) {}
   }
-  document.addEventListener('visibilitychange', () => {
+  function onVisibility() {
     if (!started) return;
-    if (document.hidden) { L.stt.stop(); if (mode === 'listen') mode = 'idle'; }
+    if (L.isHidden()) { L.stt.stop(); if (mode === 'listen') mode = 'idle'; if (L.electron) L.camera.stop('main', true); }
     else { keepAwake(); if (L.S.camera || L.S.gestures) L.camera.start('main'); scheduleWake(); }
-  });
+  }
+  document.addEventListener('visibilitychange', onVisibility);
+  /* muka PC disorok / dipapar (Hub): hentikan kamera, mic & animasi semasa tersorok */
+  if (L.electron && L.electron.onVisible) L.electron.onVisible(v => { L.desktopHidden = !v; L.diag && L.diag.mark('muka PC', v ? 'dipapar' : 'disorok'); onVisibility(); });
   async function start() {
+    if (started) return;
+    try { await start0(); }
+    catch (e) {
+      /* permulaan gagal: jangan tinggalkan skrin hitam / MatLex "beku" */
+      L.diag && L.diag.mark('ralat mula', String(e && (e.stack || e.message) || e).slice(0, 300));
+      const c = $('bootCover'); if (c) c.remove();
+      mode = 'idle'; try { U.showControls(); scheduleWake(); } catch (x) {}
+    }
+  }
+  async function start0() {
     if (started) return; started = true;
     $('start').style.display = 'none';
     L.sound.unlock();
@@ -389,6 +403,7 @@
     mode = 'talk'; L.sound.chirp('wake'); F.setEmotion('excited', 2500);
     const gt = L.brain.activationLine(); U.bubble('', gt); await L.tts.speak(gt, { lang: 'en-US' }); U.bubble(null, null, 3000);
     mode = 'idle'; U.showControls(); scheduleWake();
+    if (L.S.camNotice) { L.S.camNotice = false; L.save(); setTimeout(() => U.toast(L.t('Kamera latar dimatikan untuk elak MatLex tertutup sendiri. Boleh hidupkan semula di Settings › Kamera.'), 9000), 2500); }
     if (L.stt.wakeEngine() === 'offline' && !L.S.wakeCal && !L.S.wakeCalHinted) { L.S.wakeCalHinted = true; L.save(); setTimeout(() => U.toast(L.t('Wake word kini offline. Ajar sebutan nama di Settings › Suara supaya MatLex lebih mudah dengar.'), 8000), 1500); }
   }
   U.applyLook();

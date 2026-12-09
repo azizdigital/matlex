@@ -21,7 +21,8 @@
   const KWS_THR = { low: 0.30, mid: 0.22, high: 0.15 };
   const kwsAvail = (() => { let v = null; return () => { if (v === null) { try { v = !!(L.native && L.native.kwsAvailable && L.native.kwsAvailable()); } catch (e) { v = false; } } return v; }; })();
   const STT = L.stt = {
-    available: !!(L.native || WebRec),
+    /* Electron (muka PC): Web Speech tiada kunci Google, sentiasa ralat "network" = gelung ralat tanpa henti: matikan */
+    available: !!(L.native || (WebRec && !L.electron)),
     active: () => !!cur,
     /* true bila wake word sedang guna enjin offline (dengar berterusan: pengawal "tersangkut 20 s" tak berkenaan) */
     continuous: () => !!(cur && cur.kws),
@@ -38,7 +39,8 @@
       nativeFinal = '';
       if (L.native && opts.purpose === 'wake' && STT.wakeEngine() === 'offline') {
         cur.kws = true;
-        const onErr = cur.onError; cur.onError = (e) => { kwsFails++; L.diag && L.diag.mark('wake offline: ralat', e + ' (' + kwsFails + ')'); if (kwsFails >= 3) L.diag && L.diag.mark('wake offline: tukar ke Google untuk sesi ini'); onErr && onErr(e); };
+        const onErr = cur.onError; cur.onError = (e) => { if (e !== 'mic-silenced' && e !== 'mic-busy') kwsFails++;   /* mic dirampas sementara (rakaman/Google): cuba semula, bukan rosak */
+           L.diag && L.diag.mark('wake offline: ralat', e + ' (' + kwsFails + ')'); if (kwsFails >= 3) L.diag && L.diag.mark('wake offline: tukar ke Google untuk sesi ini'); onErr && onErr(e); };
         const onEnd = cur.onEnd; cur.onEnd = (t) => { if (t) kwsFails = 0; onEnd && onEnd(t); };
         try { L.native.kwsStart(my, L.S.wakeExtra || '', STT.kwsThreshold()); } catch (e) { fail(my, 'native'); }
         return my;

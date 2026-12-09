@@ -10,6 +10,9 @@
   L.native = window.AndroidBridge || null;          // APK
   L.electron = window.matlexDesktop || null;          // hub PC (desktop face)
   L.platform = L.native ? 'android' : L.electron ? 'desktop' : 'web';
+  /* tidak kelihatan: tab/app di latar, ATAU tetingkap muka PC disorok (Electron: document.hidden kekal false) */
+  L.desktopHidden = false;
+  L.isHidden = () => document.hidden || L.desktopHidden;
   window.MatLexNative = window.MatLexNative || {};     // callbacks dari Java
 
   /* ---------- storage ---------- */
@@ -37,7 +40,7 @@
     wakeEngine: 'auto',                    // auto = offline (sherpa-onnx) jika ada dalam APK | google
     wakeSens: 'mid', wakeExtra: '', wakeCal: null,   // kepekaan & sebutan pemilik (dari "Ajar sebutan")
     followUp: true, speakTyped: true, rate: 1.0, pitch: 1.05, voiceURI: '',
-    camera: true, gestures: true, mirror: false,
+    camera: false, gestures: false, mirror: false,   // kamera latar MATI secara lalai: kamera WebView boleh ranapkan app (lihat camera.js)
     city: 'Kuala Lumpur', lat: null, lon: null, cityLabel: '',
     prayerZone: '', prayerZoneManual: false, prayerBefore: 10, azan: true,
     prayerCard: false,                     // kad waktu solat di skrin jam: false = sorok (papar bila diminta, 30 s)
@@ -48,6 +51,8 @@
   };
   const saved = L.store.get('settings', {});
   L.S = Object.assign({}, L.DEFAULTS, saved);
+  /* v2: kamera latar dimatikan sekali untuk semua pemasangan lama (punca utama "tutup senyap"); pemilik boleh hidupkan semula */
+  if (!L.S.camSafeV2) { L.S.camSafeV2 = true; if (saved.camera || saved.gestures) L.S.camNotice = true; L.S.camera = false; L.S.gestures = false; L.store.set('settings', L.S); }
   L.S.hub = Object.assign({}, L.DEFAULTS.hub, saved.hub || {});
   L.save = () => L.store.set('settings', L.S);
   if (!saved.deviceId) L.save();

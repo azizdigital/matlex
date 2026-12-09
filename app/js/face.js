@@ -190,7 +190,7 @@
     const nm = F.current(), minDt = F.talking || (nm !== 'neutral' && nm !== 'sleep' && nm !== 'listening') ? 22 : nm === 'sleep' ? 66 : 33;
     const dt = t - lastFrame; if (dt < minDt) return; lastFrame = t;
     if (!cv.width || !cv.height || !off.width || !off.height) { resize(); return; }   // WebView belum susun atur (saiz 0)
-    if (document.hidden) return;
+    if (L.isHidden()) return;
     const k = 1 - Math.exp(-dt / 1000 * 11);
     const name = F.current(), emo = EMO[name], look = F.look(), col = F.color();
     const target = Object.assign({}, BASE, emo);

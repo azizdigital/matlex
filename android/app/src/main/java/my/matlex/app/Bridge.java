@@ -46,7 +46,9 @@ public class Bridge {
         this.meetings = new MeetingStore(act);
     }
 
-    void shutdown() { kws.shutdown(); speech.destroy(); tts.shutdown(); link.close(); io.shutdownNow(); }
+    void trimMemory() { if (!closed) { tts.trimMemory(); kws.trimMemory(); } }
+    volatile boolean closed = false;   // Activity ditutup: panggilan JS lewat diabaikan (jangan cipta recognizer / mic baharu)
+    void shutdown() { closed = true; kws.shutdown(); speech.destroy(); tts.shutdown(); link.close(); io.shutdownNow(); }
 
 
     /* earbud Bluetooth: mod "auto" | "off"; tap earbud panggil MatLex */
@@ -64,8 +66,12 @@ public class Bridge {
     @JavascriptInterface public String meetList() { return meetings.list(); }
     /** rakaman mesyuarat: servis latar depan (mic) + WebView tidak dijeda bila skrin dipadam */
     @JavascriptInterface public void meetForeground(boolean on) {
-        MainActivity.meetingActive = on;
-        if (on) MeetingService.start(act); else MeetingService.stop(act);
+        main.post(() -> {
+            MainActivity.meetingActive = on;
+            if (!on) { MeetingService.stop(act); return; }
+            /* Android 14 tolak servis mic jika dimulakan dari latar: mula hanya bila app di depan & mic dibenarkan */
+            if (MainActivity.inForeground && act.hasPerm(android.Manifest.permission.RECORD_AUDIO)) MeetingService.start(act);
+        });
     }
 
     void result(String id, boolean ok, String payload) { act.callJs("onResult", id, ok, payload); }
@@ -98,12 +104,12 @@ public class Bridge {
     }
 
     /* ---------- suara ---------- */
-    @JavascriptInterface public void startListening(String lang, int token, boolean wake, boolean preferOffline) { kws.stop(); main.post(() -> speech.start(lang, token, wake, preferOffline)); }
-    /* hentikan KEDUA-DUA pengecam: wake word offline dilepaskan serta-merta (join) supaya mic bebas untuk Live / Google */
+    @JavascriptInterface public void startListening(String lang, int token, boolean wake, boolean preferOffline) { if (closed) return; kws.stop(); main.post(() -> { if (!closed) speech.start(lang, token, wake, preferOffline); }); }
+    /* hentikan KEDUA-DUA pengecam: wake word offline dilepaskan serta-merta (join) supaya mic bebas untuk Google / rakaman */
     @JavascriptInterface public void stopListening() { kws.stop(); main.post(speech::stop); }
     /* wake word offline (sherpa-onnx KWS) */
     @JavascriptInterface public boolean kwsAvailable() { return kws.available(); }
-    @JavascriptInterface public void kwsStart(int token, String extra, double threshold) { main.post(speech::stop); kws.start(token, extra, (float) threshold); }
+    @JavascriptInterface public void kwsStart(int token, String extra, double threshold) { if (closed) return; main.post(speech::stop); kws.start(token, extra, (float) threshold); }
     @JavascriptInterface public String kwsProbe() { return kws.probe(); }
     @JavascriptInterface public void kwsRecord(String id, double seconds) { kws.record(id, seconds); }
     @JavascriptInterface public void kwsScan(String id, String keywords, double threshold) { kws.scan(id, keywords, (float) threshold); }
@@ -112,7 +118,62 @@ public class Bridge {
     /** sebab app dibuka semula kali lepas (beku / ranap / memori), sekali baca */
     @JavascriptInterface public String lastCrash() {
         android.content.SharedPreferences sp = act.getSharedPreferences("matlex", android.content.Context.MODE_PRIVATE);
-        String v = sp.getString("lastCrash", ""); if (!v.isEmpty()) sp.edit().remove("lastCrash").apply(); return v;
+        String v = sp.getString("lastCrash", ""); if (!v.isEmpty()) sp.edit().remove("lastCrash").apply();
+        String ex = exitReasons(sp);
+        String rr = sp.getString("lastRenderer", ""); if (!rr.isEmpty()) sp.edit().remove("lastRenderer").apply();
+        StringBuilder o = new StringBuilder();
+        for (String x : new String[]{v, rr.isEmpty() ? "" : "renderer: " + rr, ex}) if (!x.isEmpty()) { if (o.length() > 0) o.append(" | "); o.append(x); }
+        return o.toString();
+    }
+    /** Android 11+: sebab sebenar proses MatLex tamat kali lepas (ranap native, memori, ANR, dibunuh sistem),
+     *  termasuk yang CrashSaver tidak nampak (ranap native / tertutup senyap). Hanya yang belum dilaporkan. */
+    private String exitReasons(android.content.SharedPreferences sp) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return "";
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) act.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+            java.util.List<android.app.ApplicationExitInfo> list = am.getHistoricalProcessExitReasons(act.getPackageName(), 0, 5);
+            long seen = sp.getLong("exitSeen", 0), newest = seen;
+            StringBuilder o = new StringBuilder();
+            for (android.app.ApplicationExitInfo e : list) {
+                if (e.getTimestamp() <= seen) continue;
+                newest = Math.max(newest, e.getTimestamp());
+                int r = e.getReason();
+                /* keluar biasa (pengguna tutup / app sendiri) tidak menarik */
+                if (r == android.app.ApplicationExitInfo.REASON_USER_REQUESTED || r == android.app.ApplicationExitInfo.REASON_EXIT_SELF
+                        || r == android.app.ApplicationExitInfo.REASON_USER_STOPPED || r == android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED) continue;
+                String name;
+                switch (r) {
+                    case android.app.ApplicationExitInfo.REASON_CRASH: name = "ranap Java"; break;
+                    case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE: name = "ranap native"; break;
+                    case android.app.ApplicationExitInfo.REASON_ANR: name = "ANR (beku)"; break;
+                    case android.app.ApplicationExitInfo.REASON_LOW_MEMORY: name = "memori rendah"; break;
+                    case android.app.ApplicationExitInfo.REASON_SIGNALED: name = "isyarat " + e.getStatus(); break;
+                    case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: name = "guna sumber berlebihan"; break;
+                    case android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: name = "gagal mula"; break;
+                    case android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE: name = "kebenaran ditukar"; break;
+                    case android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED: name = "kebergantungan mati"; break;
+                    default: name = "sebab " + r;
+                }
+                if (o.length() > 0) o.append(" | ");
+                o.append(name).append(" @ ").append(new java.util.Date(e.getTimestamp()))
+                 .append(" pss=").append(e.getPss() / 1024).append("MB rss=").append(e.getRss() / 1024).append("MB");
+                if (e.getDescription() != null) o.append(" (").append(e.getDescription()).append(")");
+                if (e.getProcessName() != null && !act.getPackageName().equals(e.getProcessName())) o.append(" proses=").append(e.getProcessName());
+                /* ranap native / ANR: baris awal jejak (fungsi mana yang ranap) */
+                if (r == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE || r == android.app.ApplicationExitInfo.REASON_ANR) {
+                    try (java.io.InputStream in = e.getTraceInputStream()) {
+                        if (in != null) {
+                            byte[] b = new byte[r == android.app.ApplicationExitInfo.REASON_ANR ? 6000 : 3000]; int n = 0, k;
+                            while (n < b.length && (k = in.read(b, n, b.length - n)) > 0) n += k;
+                            String tr = new String(b, 0, n, "UTF-8").replaceAll("[^\\x20-\\x7E\\n]", "");
+                            o.append(" jejak: ").append(tr.replace('\n', ' ').replaceAll(" +", " "));
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+            if (newest > seen) sp.edit().putLong("exitSeen", newest).apply();
+            return o.toString();
+        } catch (Throwable t) { return ""; }
     }
     @JavascriptInterface public void speak(int id, String text, String lang, double rate, double pitch) { main.post(() -> tts.speak(id, text, lang, (float) rate, (float) pitch)); }
     @JavascriptInterface public void stopSpeaking() { main.post(tts::stop); }

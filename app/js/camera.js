@@ -6,6 +6,8 @@
   const canvas = document.createElement('canvas');
   let stream = null, vision = null, faceDet = null, gestDet = null, loop = 0, lastFaceW = 0, lastSeen = 0, tick = 0;
   let gestLast = '', gestCount = 0, gestFiredAt = 0;
+  const SAFE = /[?&]safe=1\b/.test(location.search);
+  if (SAFE) setTimeout(() => { L.diag && L.diag.mark('mod selamat', 'kamera latar dimatikan (paparan ranap berulang)'); L.emit('toast', 'Mod selamat: kamera latar dimatikan sementara'); }, 3000);
   const LOCAL = new URL('vendor/mediapipe', document.baseURI).href;   // import() dalam skrip klasik ikut URL skrip, jadi guna URL mutlak
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
   const MODEL_FACE = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
@@ -19,7 +21,10 @@
   const want = () => { let f = 'user'; for (const v of owners.values()) f = v; return f; };
   async function open(f) {
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-    const base = { width: { ideal: 640 }, height: { ideal: 480 } };
+    /* resolusi & kadar bingkai rendah: kurang kerja CPU dan kurang bingkai "dalam perjalanan" bila kamera dihentikan
+       (pepijat kamera WebView: bingkai tiba selepas kamera ditutup = app ranap SIGABRT "VideoCaptureCam") */
+    const sharp = owners.has('snap') || owners.has('qr');   // gambar untuk AI / imbas QR: perlu lebih tajam
+    const base = sharp ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 24 } } : { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 8, max: 12 } };
     try { stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: f === 'environment' ? { exact: 'environment' } : 'user' }, base), audio: false }); }
     catch (e) {
       if (e && e.name === 'NotAllowedError') throw e;
@@ -51,6 +56,8 @@
       L.emit('camFacing', f);
     },
     async start(owner = 'main', f) {
+      /* mod selamat (paparan mati 3 kali dalam 2 minit): kamera latar & MediaPipe dimatikan untuk sesi ini */
+      if (SAFE && owner === 'main') return false;
       f = f || (owner === 'main' ? 'user' : owner === 'live' ? (pref || 'user') : (AUTO[owner] || 'user'));
       owners.delete(owner); owners.set(owner, f);
       if (!navigator.mediaDevices) return false;
@@ -159,7 +166,7 @@
   }
 
   function detect() {
-    if (!stream || facing !== 'user' || video.readyState < 2 || document.hidden || !vision || vision === 'loading') return;
+    if (!stream || facing !== 'user' || video.readyState < 2 || L.isHidden() || !vision || vision === 'loading') return;
     const t = performance.now(); tick++;
     /* jimat bateri: tiada muka lebih 30 s dan isyarat tangan mati → semak 1 kali sesaat sahaja */
     if (!L.S.gestures && (!lastSeen || t - lastSeen > 30000) && tick % 5) return;

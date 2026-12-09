@@ -318,7 +318,7 @@ async function loadSettings() {
   $('hubName').value = cfg.name || ''; $('sharedName').value = (cfg.shared || {}).userName || '';
   $('distract').value = (cfg.focus.distract || []).map(s => s.trim()).join(', ');
   $('hubLang').value = cfg.uiLang === 'en' ? 'en' : 'ms';
-  $('startFace').checked = !!cfg.startFace; $('autoStart').checked = !!status.autoStart;
+  $('startFace').checked = !!cfg.startFace; $('gpuOff').checked = !!cfg.gpuOff; $('autoStart').checked = !!status.autoStart;
   for (const k of ['gmailPass', 'obsPass']) { const el = $('sec-' + k); el.value = ''; el.placeholder = status.secrets[k] ? '•••••••• (sudah disimpan; isi untuk tukar)' : el.placeholder.replace(/^•.*$/, ''); }
 }
 function renderWifi() {
@@ -352,7 +352,7 @@ $('btnSaveSettings').onclick = async () => {
     trustedWifi: cfg.trustedWifi, allowHotspot: $('allowHotspot').checked, allowUsb: $('allowUsb').checked,
     permissions: perms, gmailUser: $('gmailUser').value.trim(), obsUrl: $('obsUrl').value.trim() || 'ws://127.0.0.1:4455',
     name: $('hubName').value.trim() || cfg.name, shared: Object.assign({}, cfg.shared, { userName: $('sharedName').value.trim() }),
-    focus: Object.assign({}, cfg.focus, { distract: $('distract').value.split(',').map(s => s.trim()).filter(Boolean) }), startFace: $('startFace').checked
+    focus: Object.assign({}, cfg.focus, { distract: $('distract').value.split(',').map(s => s.trim()).filter(Boolean) }), startFace: $('startFace').checked, gpuOff: $('gpuOff').checked
   };
   for (const k of ['gmailPass', 'obsPass']) { const v = $('sec-' + k).value.trim(); if (v) await safe(() => call('setSecret', k, v)); }
   await safe(() => call('autoStart', $('autoStart').checked));

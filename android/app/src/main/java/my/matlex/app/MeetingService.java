@@ -19,14 +19,19 @@ import android.util.Log;
 public class MeetingService extends Service {
     static final String CHANNEL = "matlex_meeting";
     static volatile boolean running = false;
+    static volatile boolean wantStop = false;   // stop() diminta sebelum startForeground: berhenti SELEPAS startForeground (jika tidak, Android ranapkan app)
+    static volatile boolean starting = false;
 
     static void start(Context c) {
         try {
+            if (running || starting) { wantStop = false; return; }
+            wantStop = false; starting = true;
             Intent i = new Intent(c, MeetingService.class);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (Exception e) { Log.w("MatLexMeet", "mula servis: " + e); }
     }
     static void stop(Context c) {
+        if (starting && !running) { wantStop = true; return; }   // onStartCommand akan berhenti sendiri selepas startForeground
         try { c.stopService(new Intent(c, MeetingService.class)); } catch (Exception ignored) {}
         running = false;
     }
@@ -44,16 +49,24 @@ public class MeetingService extends Service {
                 .setOngoing(true)
                 .setContentIntent(pi)
                 .build();
+        boolean fg = false;
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(42, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             else startForeground(42, n);
-            running = true;
-        } catch (Exception e) {   // contoh: dimulakan dari latar (Android 14 tolak jenis microphone)
-            Log.w("MatLexMeet", "startForeground: " + e);
-            running = false; stopSelf();
+            fg = true;
+        } catch (Exception e) {   // contoh: Android 14 tolak jenis microphone dari latar
+            Log.w("MatLexMeet", "startForeground mic: " + e);
+            /* WAJIB panggil startForeground sebelum berhenti, jika tidak sistem ranapkan app */
+            try { startForeground(42, n); fg = true; } catch (Exception e2) { Log.w("MatLexMeet", "startForeground: " + e2); }
+        }
+        starting = false; running = fg;
+        if (wantStop || !fg) {
+            wantStop = false; running = false;
+            try { if (fg) stopForeground(true); } catch (Exception ignored) {}
+            stopSelf();
         }
         return START_NOT_STICKY;
     }
-    @Override public void onDestroy() { running = false; super.onDestroy(); }
+    @Override public void onDestroy() { running = false; starting = false; super.onDestroy(); }
     @Override public IBinder onBind(Intent intent) { return null; }
 }

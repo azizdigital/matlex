@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const EventEmitter = require('events');
 const { WebSocketServer } = require('ws');
 const si = require('systeminformation');
+const os = require('os');
 const net = require('./net');
 const { forPhone } = require('./deck-default');
 const { search } = require('./search');
@@ -84,6 +85,8 @@ class Hub extends EventEmitter {
 
   /* ---------------- sambungan phone ---------------- */
   async onUpgrade(req, socket, head) {
+    /* soket tanpa pendengar 'error' semasa menunggu semakan rangkaian: putus = ralat tidak ditangkap */
+    socket.on('error', () => {});
     const reject = (code, why) => {
       this.log(`Ditolak ${net.clean(req.socket.remoteAddress)}: ${why}`, 'warn');
       try { socket.write(`HTTP/1.1 ${code} ${code === 401 ? 'Unauthorized' : 'Forbidden'}\r\nConnection: close\r\n\r\n`); } catch (e) {}
@@ -99,6 +102,7 @@ class Hub extends EventEmitter {
     const ip = req.socket.remoteAddress;
     const ok = await net.allowed(ip, this.cfg);
     if (!ok.ok) return reject(403, ok.why || 'rangkaian tidak dipercayai');
+    if (socket.destroyed) return;   // phone putus semasa semakan
     this.wss.handleUpgrade(req, socket, head, ws => {
       let name = String(req.headers['x-matlex-device'] || ''); try { name = decodeURIComponent(name); } catch (e) {}   // phone mengekod nama (boleh ada huruf bukan ASCII)
       name = name.slice(0, 60);
@@ -317,14 +321,23 @@ class Hub extends EventEmitter {
   }
 
   /* ---------------- status PC ---------------- */
+  /* RAM dari os (tiada proses anak). si.mem() di Windows memulakan PowerShell setiap 5 s, tanpa had masa:
+     selepas PC tidur / WMI lambat ia bertimbun dan boleh membekukan PC. Bateri: setiap 5 minit, had 8 s. */
   async pushStats() {
-    if (!this.clients.size) return;
+    if (!this.clients.size || this.statsBusy) return;
+    this.statsBusy = true;
+    const within = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('masa tamat')), ms))]);
     try {
-      const [load, mem] = await Promise.all([si.currentLoad(), si.mem()]);
-      if (!this.batt || Date.now() - this.batt.at > 60000) { const b = await si.battery(); this.batt = { at: Date.now(), v: b.hasBattery ? Math.round(b.percent) : null, c: !!b.isCharging }; }
-      this.lastStats = { t: 'stats', cpu: Math.round(load.currentLoad), ram: Math.round((mem.active / mem.total) * 100), battery: this.batt.v, charging: this.batt.c, vol: this.pc.state.vol, mic: this.pc.state.mic };
+      const load = await within(si.currentLoad(), 4000);
+      const ram = Math.round((1 - os.freemem() / os.totalmem()) * 100);
+      if (!this.batt || Date.now() - this.batt.at > 300000) {
+        this.batt = Object.assign(this.batt || { v: null, c: false }, { at: Date.now() });   // walaupun gagal: jangan cuba setiap 5 s
+        try { const b = await within(si.battery(), 8000); this.batt = { at: Date.now(), v: b.hasBattery ? Math.round(b.percent) : null, c: !!b.isCharging }; } catch (e) {}
+      }
+      this.lastStats = { t: 'stats', cpu: Math.round(load.currentLoad), ram, battery: this.batt.v, charging: this.batt.c, vol: this.pc.state.vol, mic: this.pc.state.mic };
       this.broadcast(this.lastStats);
     } catch (e) { /* abaikan */ }
+    finally { this.statsBusy = false; }
   }
   onPcState(st) {
     const md = st.media || null;

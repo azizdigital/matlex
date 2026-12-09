@@ -96,4 +96,6 @@ async function summary(cfg) {
   return { ssid, trusted, ips: list, hotspotOn: list.some(a => a.hotspot), ssidWhy: ssidCache.why || '' };
 }
 
-module.exports = { ipv4s, currentSsid, allowed, pairUrls, summary, isLoopback, clean };
+function clearCache() { ssidCache = { at: 0, value: '', why: '' }; }
+
+module.exports = { ipv4s, currentSsid, allowed, pairUrls, summary, isLoopback, clean, clearCache };

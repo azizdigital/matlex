@@ -6,16 +6,27 @@ const ENGINES = ['chatgpt', 'claude'];
 const NAME = { chatgpt: 'ChatGPT', claude: 'Claude' };
 const engineOf = (e, fallback = 'chatgpt') => ENGINES.includes(e) ? e : fallback;
 
+/* had 2 AI serentak: setiap codex/claude = proses Node 100-300 MB; banyak serentak = PC sesak memori */
+let running = 0; const waiters = [];
+async function slot(fn) {
+  if (running >= 2) await new Promise(r => waiters.push(r));
+  running++;
+  try { return await fn(); }
+  finally { running--; const w = waiters.shift(); if (w) w(); }
+}
+
 /* soalan perbualan dari phone: {system, prompt, image} -> teks */
 async function ask(engine, req, { claude, codex }) {
   engine = engineOf(engine);
-  if (engine === 'claude') return claude.ask(req);
-  return codex.ask(req);
+  return slot(() => engine === 'claude' ? claude.ask(req) : codex.ask(req));
 }
 
 /* kerja hub (minit mesyuarat, kerja berjadual, butang deck): prompt -> {text, via} */
 async function think(prompt, { engine, claude, codex } = {}) {
   engine = engineOf(engine);
+  return slot(() => think0(prompt, engine, claude, codex));
+}
+async function think0(prompt, engine, claude, codex) {
   if (engine === 'claude') {
     const r = await claude.call(prompt, { tools: 'WebSearch,WebFetch', maxTurns: 8, timeout: 300000 });
     return { text: r.text, via: 'claude' };

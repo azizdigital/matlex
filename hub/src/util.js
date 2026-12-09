@@ -30,6 +30,10 @@ function extraLocations(name) {
   return c.find(p => { try { return fs.existsSync(p); } catch (e) { return false; } }) || null;
 }
 
+/* proses anak yang masih hidup: dibunuh bila Hub ditutup (dulu whisper/codex terus guna CPU selepas Hub keluar) */
+const children = new Set();
+function killAll() { for (const p of children) { try { killTree(p); } catch (e) {} } children.clear(); }
+const MAX_OUT = 16 * 1024 * 1024;   // had output disimpan (elak memori Hub meletup)
 /* jalankan program; untuk .cmd di Windows guna cmd.exe dengan argumen berpetik */
 function run(file, args = [], opts = {}) {
   return new Promise((resolve) => {
@@ -43,6 +47,7 @@ function run(file, args = [], opts = {}) {
     let out = '', err = '', done = false;
     let p;
     try { p = spawn(cmd, a, o); } catch (e) { resolve({ code: -1, stdout: '', stderr: e.message }); return; }
+    children.add(p); p.on('exit', () => children.delete(p)); p.on('error', () => children.delete(p));
     const timer = opts.timeout ? setTimeout(() => {
       if (done) return;
       try { killTree(p); } catch (e) {}
@@ -51,8 +56,8 @@ function run(file, args = [], opts = {}) {
       setTimeout(() => { if (!done) { done = true; try { p.stdout.destroy(); p.stderr.destroy(); } catch (e) {} resolve({ code: -1, stdout: out, stderr: err }); } }, 5000);
     }, opts.timeout) : 0;
     p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8');
-    p.stdout.on('data', d => { out += d; if (opts.onStdout) opts.onStdout(d); });
-    p.stderr.on('data', d => { err += d; });
+    p.stdout.on('data', d => { out += d; if (out.length > MAX_OUT) out = out.slice(-MAX_OUT / 2); if (opts.onStdout) opts.onStdout(d); });
+    p.stderr.on('data', d => { err += d; if (err.length > MAX_OUT) err = err.slice(-MAX_OUT / 2); });
     p.on('error', e => { if (!done) { done = true; clearTimeout(timer); resolve({ code: -1, stdout: out, stderr: e.message }); } });
     p.on('close', code => { if (!done) { done = true; clearTimeout(timer); resolve({ code, stdout: out, stderr: err }); } });
     if (opts.input != null) { p.stdin.on('error', () => {}); p.stdin.end(opts.input); } else p.stdin.end();
@@ -108,4 +113,4 @@ function stamp(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() +
 function hms(sec) { sec = Math.max(0, Math.floor(sec)); return `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}`; }
 function safeName(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'MatLex'; }
 
-module.exports = { which, run, killTree, download, stamp, hms, safeName, isWin, pad };
+module.exports = { which, run, killTree, killAll, download, stamp, hms, safeName, isWin, pad };
